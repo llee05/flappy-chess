@@ -127,6 +127,7 @@ final class ActionFeedback implements Disposable {
         for (Event event : game.getFeedback().events()) {
             if (event.sequence() <= seen) continue;
             seen = event.sequence();
+            if (audio != null) audio.play(event.kind());
             if (event.kind() == Kind.DASH && reducedMotion) continue;
             float x = GameRenderer.BOARD_X + (event.square().getFile().ordinal() * 100 + 50) * GameRenderer.BOARD_SCALE_X;
             float y = GameRenderer.BOARD_Y + (event.square().getRank().ordinal() * 100 + 50) * GameRenderer.BOARD_SCALE_Y;
@@ -153,7 +154,6 @@ final class ActionFeedback implements Disposable {
             }
             if (bursts.size() == GameFeedback.LIMIT) bursts.remove(0);
             bursts.add(new Burst(event, x, y, impactScale));
-            if (audio != null) audio.play(event.kind());
             String text = GameFeedback.message(event);
             if (!text.isEmpty()) {
                 message = text;
