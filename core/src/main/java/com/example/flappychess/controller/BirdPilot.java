@@ -10,10 +10,12 @@ final class BirdPilot {
     private final GameSession game;
     private final Side side;
     private final int cadence, flapInterval;
+    private final boolean useDash;
     private int ticks, lastFlap = -100, direction;
 
     BirdPilot(GameSession game, Side side, Level level) {
         this.game = game; this.side = side;
+        useDash = level != Level.EASY;
         cadence = switch (level) { case EASY -> 6; case MEDIUM -> 3; case HARD -> 1; };
         flapInterval = switch (level) { case EASY -> 32; case MEDIUM -> 26; case HARD -> 20; };
     }
@@ -29,6 +31,8 @@ final class BirdPilot {
             for (int i = 0; i < 120; i++) { coast.update(); coast.constrainToBounds(800, 800); }
             double error = x - (coast.getX() + 25);
             setDirection(Math.abs(error) < 10 ? 0 : error < 0 ? -1 : 1);
+            if (useDash && direction != 0 && Math.abs(x - bird.getX() - 25) > 300
+                    && Math.signum(x - bird.getX() - 25) == direction && bird.getDashCooldown() == 0) press(GameAction.DASH);
             Birb arc = copy(bird);
             double apex = height(arc);
             for (int i = 0; i < 45; i++) {

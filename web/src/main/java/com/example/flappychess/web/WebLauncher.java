@@ -134,7 +134,7 @@ public final class WebLauncher {
                 "Round " + series.round() + ". " + series.score() + ". " + series.nameFor(Side.WHITE)
                         + " is White; " + series.nameFor(Side.BLACK) + " is Black. "
                         + (series.players() == com.example.flappychess.controller.MatchSeries.Players.LOCAL
-                        ? "Player 1 uses A/D, Space, E; Player 2 uses Left/Right, Up, Enter. "
+                        ? "Player 1 uses A/D, Space, S, E; Player 2 uses Left/Right, Up, Down, Enter. "
                         : "Either keyboard layout controls your own bird. ")
                         + "After the result, R keeps colors; X swaps colors.");
     }
@@ -182,7 +182,7 @@ public final class WebLauncher {
     }
 
     static void catchGameKeys() {
-        for (int key : new int[] {Keys.SPACE, Keys.UP, Keys.LEFT, Keys.RIGHT, Keys.ENTER}) {
+        for (int key : new int[] {Keys.S, Keys.DOWN, Keys.SPACE, Keys.UP, Keys.LEFT, Keys.RIGHT, Keys.ENTER}) {
             Gdx.input.setCatchKey(key, true);
         }
     }

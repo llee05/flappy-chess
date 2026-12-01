@@ -22,6 +22,7 @@ final class FeedbackAudio implements Disposable {
         }
         try {
             load(Kind.FLAP, "flap");
+            load(Kind.DASH, "dash");
             load(Kind.PICKUP, "pickup");
             load(Kind.DROP, "drop");
             load(Kind.CAPTURE, "capture");
@@ -45,7 +46,7 @@ final class FeedbackAudio implements Disposable {
         Kind sample = kind == Kind.CANCEL ? Kind.DROP : kind == Kind.NO_PIECE ? Kind.ILLEGAL_DROP : kind;
         Sound sound = sounds.get(sample);
         if (sound != null) {
-            float volume = kind == Kind.FLAP ? 0.14f
+            float volume = (kind == Kind.FLAP || kind == Kind.DASH) ? 0.14f
                     : kind == Kind.BUMP_DROP ? 0.52f
                     : kind == Kind.BUMP ? 0.38f
                     : 0.35f;

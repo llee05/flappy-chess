@@ -36,9 +36,11 @@ export async function checkMobile(browser) {
     }
     assert(rects[0].y >= rects[1].bottom - 1 || rects[0].right <= rects[1].x + 1, 'HUD must sit outside the board');
     assert(rects[0].bottom <= rects[2].y + 1 || rects[0].right <= rects[2].x + 1, 'Touch pads must sit outside the board');
-    assert.equal(await evaluate("[...document.querySelectorAll('.pad-buttons button')].every(b => b.getBoundingClientRect().height >= 44)"), true);
+    assert.equal(await evaluate("[...document.querySelectorAll('.pad-buttons button')].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"), true);
   };
   await layoutFits();
+  assert.equal(await evaluate("document.querySelectorAll('.touch-pad .dash').length"), 2);
+  assert.equal(await evaluate("[...document.querySelectorAll('.touch-pad .dash')].every(b => b.textContent === 'Dash')"), true);
   await sleep(800);
   const start = await bird();
   assert(start, 'The board crop must show the white bird');

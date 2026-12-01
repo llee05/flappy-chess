@@ -23,7 +23,7 @@
     </header>
     <div id="board-stage">
       <aside id="network-interruption" hidden role="status" aria-live="polite"></aside>
-      <canvas id="canvas" tabindex="0" aria-label="Flappy Chess game board. Use the touch controls, or A/D, Space and E for player one; arrow keys and Enter for player two."></canvas>
+      <canvas id="canvas" tabindex="0" aria-label="Flappy Chess game board. Use the touch controls, or A/D, Space, S (dash) and E for player one; arrow keys (Down to dash) and Enter for player two."></canvas>
       <div id="solo-fallback-note" class="solo-fallback-note" hidden aria-hidden="true">Backup AI</div>
       <section id="mobile-dialog" class="mobile-only" hidden role="region" aria-labelledby="mobile-dialog-title">
         <h2 id="mobile-dialog-title"></h2>
@@ -47,6 +47,7 @@
           <button type="button" data-hold="A" aria-label="Player 1 move left">◀</button>
           <button type="button" data-hold="D" aria-label="Player 1 move right">▶</button>
           <button type="button" data-hold="SPACE" class="flap">Flap ↑</button>
+          <button type="button" data-hold="S" class="dash">Dash</button>
           <button type="button" data-hold="E" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -56,6 +57,7 @@
           <button type="button" data-hold="LEFT" aria-label="Player 2 move left">◀</button>
           <button type="button" data-hold="RIGHT" aria-label="Player 2 move right">▶</button>
           <button type="button" data-hold="UP" class="flap">Flap ↓</button>
+          <button type="button" data-hold="DOWN" class="dash">Dash</button>
           <button type="button" data-hold="ENTER" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -162,8 +164,8 @@
         <div class="notes-column">
           <p class="touch-intro">Touch controls included. Try Flight School to learn both gravity directions.</p>
           <div class="controls">
-            <p><strong>WHITE</strong><br>A / D &nbsp; Move<br>SPACE &nbsp; Flap<br>E &nbsp; Pick / drop</p>
-            <p><strong>BLACK</strong><br>LEFT / RIGHT &nbsp; Move<br>UP &nbsp; Flap<br>ENTER &nbsp; Pick / drop</p>
+            <p><strong>WHITE</strong><br>A / D &nbsp; Move<br>SPACE &nbsp; Flap<br>S &nbsp; Dash<br>E &nbsp; Pick / drop</p>
+            <p><strong>BLACK</strong><br>LEFT / RIGHT &nbsp; Move<br>UP &nbsp; Flap<br>DOWN &nbsp; Dash<br>ENTER &nbsp; Pick / drop</p>
           </div>
           <p class="note">Flight School is always untimed. Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
         </div>

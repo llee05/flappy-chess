@@ -29,6 +29,29 @@ class AiOpponentTest {
         }
     }
 
+    @Test void pilotPhysicallyDeliversAHeavyQueenWithBothGravitiesAndAllFlightSkills() {
+        for (Side side : Side.values()) for (Level level : Level.values()) {
+            ChessGameModel model = new ChessGameModel();
+            model.restorePosition(side == Side.WHITE ? "k7/8/8/8/8/8/4Q3/K7 w - - 0 1" : "k7/4q3/8/8/8/8/8/K7 b - - 0 1");
+            GameSession game = new GameSession(model, MatchSettings.UNTIMED, () -> 0);
+            game.getBlack().setY(125);
+            BirdPilot pilot = new BirdPilot(game, side, level);
+            pilot.press(GameAction.CARRY);
+            assertEquals(com.example.flappychess.model.Birb.Weight.QUEEN, (side == Side.WHITE ? game.getWhite() : game.getBlack()).getWeight());
+            Square destination = side == Side.WHITE ? Square.A6 : Square.A3;
+            int steps = 0;
+            boolean dashed = false;
+            while (!pilot.flyTo(destination) && steps++ < 3000) {
+                dashed |= (side == Side.WHITE ? game.getWhite() : game.getBlack()).isDashing();
+                game.update(1f / 60);
+            }
+            assertEquals(level != Level.EASY, dashed, side + " " + level);
+            assertTrue(steps < 3000, side + " " + level);
+            pilot.press(GameAction.CARRY);
+            assertEquals(1, game.getHistory().size(), side + " " + level);
+        }
+    }
+
     @Test void searchesAreLegalBoundedAndFindAnImmediateMate() {
         Board board = new Board();
         board.loadFromFen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1");

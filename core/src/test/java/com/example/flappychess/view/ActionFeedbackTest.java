@@ -23,6 +23,52 @@ class ActionFeedbackTest {
         game.update(1f / 60);
     }
 
+    @Test void reducedMotionDashStillPlaysSoundOnceAndRespectsMute() {
+        var previousApp = com.badlogic.gdx.Gdx.app;
+        var previousAudio = com.badlogic.gdx.Gdx.audio;
+        var previousFiles = com.badlogic.gdx.Gdx.files;
+        var volumes = new java.util.ArrayList<Float>();
+        var dash = proxy(com.badlogic.gdx.audio.Sound.class, (object, method, args) -> {
+            if (method.getName().equals("play")) volumes.add((Float) args[0]);
+            return method.getReturnType() == long.class ? 0L : null;
+        });
+        var silent = proxy(com.badlogic.gdx.audio.Sound.class, (object, method, args) ->
+                method.getReturnType() == long.class ? 0L : null);
+        var preferences = proxy(com.badlogic.gdx.Preferences.class, (object, method, args) ->
+                method.getName().equals("getBoolean") ? true : null);
+        try {
+            com.badlogic.gdx.Gdx.app = proxy(com.badlogic.gdx.Application.class, (object, method, args) ->
+                    method.getName().equals("getPreferences") ? preferences : null);
+            com.badlogic.gdx.Gdx.files = proxy(com.badlogic.gdx.Files.class, (object, method, args) ->
+                    new com.badlogic.gdx.files.FileHandle((String) args[0]));
+            com.badlogic.gdx.Gdx.audio = proxy(com.badlogic.gdx.Audio.class, (object, method, args) ->
+                    ((com.badlogic.gdx.files.FileHandle) args[0]).name().equals("dash.wav") ? dash : silent);
+            ActionFeedback feedback = new ActionFeedback();
+            try {
+                feedback.setReducedMotion(true);
+                GameSession game = new GameSession(MatchSettings.UNTIMED);
+                game.keyDown(Keys.S);
+                feedback.update(game, 0);
+                assertEquals(java.util.List.of(0.14f), volumes, "Reduced motion must preserve the quiet dash sound");
+                feedback.update(game, 0);
+                assertEquals(1, volumes.size(), "The same event must not replay");
+                feedback.setSoundEnabled(false);
+                GameSession muted = new GameSession(MatchSettings.UNTIMED);
+                muted.keyDown(Keys.S);
+                feedback.update(muted, 0);
+                assertEquals(1, volumes.size(), "Reduced motion must still respect device-local mute");
+            } finally { feedback.dispose(); }
+        } finally {
+            com.badlogic.gdx.Gdx.app = previousApp;
+            com.badlogic.gdx.Gdx.audio = previousAudio;
+            com.badlogic.gdx.Gdx.files = previousFiles;
+        }
+    }
+
+    private static <T> T proxy(Class<T> type, java.lang.reflect.InvocationHandler handler) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+    }
+
     @Test void carryingBumpProducesStrongerShakeFlashAndCalloutThanEmptyBump() {
         GameSession carrying = new GameSession(MatchSettings.UNTIMED);
         ActionFeedback carryingFeedback = new ActionFeedback(null);

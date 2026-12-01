@@ -127,10 +127,12 @@ final class ActionFeedback implements Disposable {
         for (Event event : game.getFeedback().events()) {
             if (event.sequence() <= seen) continue;
             seen = event.sequence();
+            if (audio != null) audio.play(event.kind());
+            if (event.kind() == Kind.DASH && reducedMotion) continue;
             float x = GameRenderer.BOARD_X + (event.square().getFile().ordinal() * 100 + 50) * GameRenderer.BOARD_SCALE_X;
             float y = GameRenderer.BOARD_Y + (event.square().getRank().ordinal() * 100 + 50) * GameRenderer.BOARD_SCALE_Y;
             float impactScale = 0f;
-            if (event.kind() == Kind.FLAP || event.kind() == Kind.PICKUP) {
+            if (event.kind() == Kind.DASH || event.kind() == Kind.FLAP || event.kind() == Kind.PICKUP) {
                 Birb bird = event.side() == Side.WHITE ? game.getWhite() : game.getBlack();
                 x = GameRenderer.BOARD_X + ((float) bird.getX() + 25) * GameRenderer.BOARD_SCALE_X;
                 y = GameRenderer.BOARD_Y + (775 - (float) bird.getY()) * GameRenderer.BOARD_SCALE_Y;
@@ -152,7 +154,6 @@ final class ActionFeedback implements Disposable {
             }
             if (bursts.size() == GameFeedback.LIMIT) bursts.remove(0);
             bursts.add(new Burst(event, x, y, impactScale));
-            if (audio != null) audio.play(event.kind());
             String text = GameFeedback.message(event);
             if (!text.isEmpty()) {
                 message = text;

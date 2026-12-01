@@ -347,6 +347,20 @@ public final class GameRenderer implements Disposable {
             Birb bird = side == Side.WHITE ? game.getWhite() : game.getBlack();
             float x = birdX(bird), y = birdY(bird);
             rect(x - 18, y - 24, 36, 6, SHADOW);
+            if (bird.isDashing() && !reducedMotion) {
+                float direction = bird.getVelocityX() < 0 ? 1 : -1;
+                for (int i = 1; i <= 3; i++) {
+                    float trailX = Math.max(BOARD_X + 1, Math.min(BOARD_X + BOARD_WIDTH - 11,
+                            x + direction * (18 + i * 9) - 4));
+                    float trailY = Math.max(BOARD_Y + 1, Math.min(BOARD_Y + BOARD_HEIGHT - 6, y - 5 + i * 4));
+                    rect(trailX - 1, trailY - 1, 10, 5, INK);
+                    rect(trailX, trailY, 8, 3, accent(side));
+                }
+            }
+            float meterX = Math.max(BOARD_X + 2, Math.min(BOARD_X + BOARD_WIDTH - 34, x - 16));
+            float meterY = Math.max(BOARD_Y + 2, Math.min(BOARD_Y + BOARD_HEIGHT - 6, y - 30));
+            rect(meterX, meterY, 32, 4, INK);
+            rect(meterX + 1, meterY + 1, 30 * (1 - (float) bird.getDashCooldown() / Birb.DASH_COOLDOWN_STEPS), 2, accent(side));
             if (!game.isGameOver() && side == game.getChess().getSideToMove()) {
                 float markerY = Math.max(BOARD_Y, Math.min(BOARD_Y + BOARD_HEIGHT,
                         y + (side == Side.WHITE ? by(40) : -by(40))));

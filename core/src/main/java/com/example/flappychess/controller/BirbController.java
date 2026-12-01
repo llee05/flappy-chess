@@ -4,7 +4,9 @@ import com.example.flappychess.model.Birb;
 import com.badlogic.gdx.Input.Keys;
 
 public class BirbController {
-    public record InputState(boolean left, boolean right, boolean jump) { }
+    public record InputState(boolean left, boolean right, boolean jump, boolean dash) {
+        public InputState(boolean left, boolean right, boolean jump) { this(left, right, jump, false); }
+    }
 
     private final Birb bird;
     private final double maxWidth;
@@ -13,6 +15,7 @@ public class BirbController {
     private final int rightKey;
     private final int jumpKey;
 
+    private boolean dashPressed;
     private boolean jumpPressed;
     private boolean leftPressed;
     private boolean rightPressed;
@@ -31,6 +34,10 @@ public class BirbController {
     }
 
     public void handleKeyPressed(int keyCode) {
+        if (keyCode == (leftKey == Keys.A ? Keys.S : Keys.DOWN)) {
+            if (!dashPressed) { bird.setHorizontalInput(getHorizontalInput()); bird.dash(); }
+            dashPressed = true;
+        }
         if (keyCode == jumpKey) {
             if (!jumpPressed) {
                 bird.jump();
@@ -48,6 +55,7 @@ public class BirbController {
     }
 
     public void handleKeyReleased(int keyCode) {
+        if (keyCode == (leftKey == Keys.A ? Keys.S : Keys.DOWN)) dashPressed = false;
         if (keyCode == jumpKey) {
             jumpPressed = false;
         }
@@ -68,13 +76,14 @@ public class BirbController {
     }
 
     public InputState snapshotInput() {
-        return new InputState(leftPressed, rightPressed, jumpPressed);
+        return new InputState(leftPressed, rightPressed, jumpPressed, dashPressed);
     }
 
     public void restoreInput(InputState state) {
         leftPressed = state.left();
         rightPressed = state.right();
         jumpPressed = state.jump();
+        dashPressed = state.dash();
     }
 
     private int getHorizontalInput() {

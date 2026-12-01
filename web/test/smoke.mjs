@@ -52,7 +52,7 @@ await withBrowser(async browser => {
   await flyWhite(500, 600, 'flying the carried pawn to e3');
   await press('KeyE', 'e', 69);
   await screenshot('gameplay');
-  await until(() => evaluate("Howler._howls.length === 9 && Howler._howls.every(sound => sound.state() === 'loaded')"), 'decoding all sound assets');
+  await until(() => evaluate("Howler._howls.length === 10 && Howler._howls.every(sound => sound.state() === 'loaded')"), 'decoding all sound assets');
   assert.equal(await evaluate('Howler.ctx.state'), 'running', 'Sound must unlock on keyboard input');
   await press('KeyM', 'm', 77);
   await until(() => evaluate("document.body.dataset.sound === 'off' && document.getElementById('lobby-sound').getAttribute('aria-pressed') === 'false'"), 'muting sound with M');

@@ -59,7 +59,7 @@ public final class LocalMatch extends InputAdapter {
     private Side sideForKey(int key, GameAction action) {
         if (solo != null) return series.state().sideFor(true);
         if (action.isPromotion()) return session.getChess().getSideToMove();
-        boolean first = key == Keys.A || key == Keys.D || key == Keys.SPACE || key == Keys.E;
+        boolean first = key == Keys.A || key == Keys.D || key == Keys.SPACE || key == Keys.S || key == Keys.E;
         return series.state().sideFor(first);
     }
 

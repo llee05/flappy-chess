@@ -73,7 +73,7 @@
     const carryText = carrier === side ? 'Drop' : 'Pick / drop';
     if (flap.textContent !== flapText) flap.textContent = flapText;
     if (carry.textContent !== carryText) carry.textContent = carryText;
-    const actions = ['move left', 'move right', 'flap', carrier === side ? 'drop piece' : 'pick up or drop piece'];
+    const actions = ['move left', 'move right', 'flap', 'dash', carrier === side ? 'drop piece' : 'pick up or drop piece'];
     element.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-label', `${label} ${actions[i]}`));
   };
   window.FlappyMobile = {
