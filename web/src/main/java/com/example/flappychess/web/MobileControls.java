@@ -22,6 +22,7 @@ final class MobileControls {
                 case "LEFT" -> Keys.LEFT; case "RIGHT" -> Keys.RIGHT; case "UP" -> Keys.UP;
                 case "ENTER" -> Keys.ENTER;
                 case "E" -> Keys.E;
+                case "S" -> Keys.S; case "DOWN" -> Keys.DOWN;
                 case "Q" -> Keys.Q; case "R" -> Keys.R; case "B" -> Keys.B; case "N" -> Keys.N;
                 case "X" -> Keys.X;
                 default -> Keys.UNKNOWN;

@@ -9,7 +9,7 @@ import java.util.List;
 /** Recent, numbered presentation events. Replicas replay each event at most once. */
 public final class GameFeedback {
     public static final int LIMIT = 16;
-    public enum Kind { FLAP, PICKUP, DROP, CAPTURE, CANCEL, ILLEGAL_DROP, NO_PIECE, CHECK, LOW_TIME, BUMP, BUMP_DROP }
+    public enum Kind { DASH, FLAP, PICKUP, DROP, CAPTURE, CANCEL, ILLEGAL_DROP, NO_PIECE, CHECK, LOW_TIME, BUMP, BUMP_DROP }
     public record Event(int sequence, Kind kind, Side side, Square square) { }
 
     private final List<Event> events = new ArrayList<>();
@@ -32,7 +32,7 @@ public final class GameFeedback {
 
     public static String message(Event event) {
         return switch (event.kind()) {
-            case FLAP -> "";
+            case DASH, FLAP -> "";
             case PICKUP -> "Picked up. Fly to a highlighted square.";
             case DROP -> "Delivered!";
             case CAPTURE -> "Capture!";

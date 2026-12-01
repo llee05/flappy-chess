@@ -53,7 +53,7 @@ The layout respects display cutouts and the browser's changing toolbar height.
 
 Hold **◀ / ▶** to steer, tap **Flap** once per flap, and tap **Pick / drop** to
 carry a piece or deliver it to a legal destination. You can steer and flap with
-two fingers at once. White flaps up; Black flaps down. Solo and online games use
+multiple fingers at once. Tap **Dash** for a short horizontal burst. White flaps up; Black flaps down. Solo and online games use
 one pad for your bird, including when colors swap. Local games and Flight School
 show a pad for each player.
 
@@ -85,12 +85,12 @@ To play a friend with a private invite link:
    White and the guest plays Black in round one; the clock starts when both boards are ready.
 
 Online, either keyboard layout controls your own bird: A/D or Left/Right,
-Space or Up, and E or Enter. Your opponent controls their own bird. Chess moves,
+Space or Up, S or Down to dash, and E or Enter. Your opponent controls their own bird. Chess moves,
 legal targets, carried pieces, promotion, clocks, and results synchronize from
 the host. After game over, both players choose **R / Again** to keep colors or
 **X / Swap** to exchange colors. Both must choose the same option to start the
 next round. Scores follow players: one point for a win, half a point for a draw.
-Local series use the same choices; Player 1 keeps A/D, Space, E even when Black,
+Local series use the same choices; Player 1 keeps A/D, Space, S, E even when Black,
 and Player 2 keeps the arrow keys and Enter. Disconnection freezes
 the match and offers a return to the lobby. There is no match recovery or host
 migration. Host flight and clocks continue from a monotonic timer when rendering
@@ -263,6 +263,14 @@ The previous move's origin and destination stay highlighted on the board. Move,
 capture, and PGN data are still recorded by the game, but the timers-only HUD
 does not expose the move log, review, or export actions.
 
+Dash bursts horizontally for ten physics steps, with a 1.8-second cooldown from activation.
+Hold a direction to choose it, or dash in your current travel/facing direction.
+The small bar below each bird fills when dash is ready. Dashing rams hit harder;
+bumps end the burst. Stun and promotion block dash.
+Carried pawns stay light; knights/bishops, rooks, queens and kings progressively
+slow horizontal travel and flap strength while increasing gravity and fall speed.
+Delivery, cancellation and bump drops restore normal flight.
+
 Both birds move continuously, with opposite gravity. Fly the active player's
 bird over a piece, pick it up, then carry it to a highlighted legal destination.
 The bird's center determines its board square. Dropping back on the original
@@ -280,6 +288,7 @@ play, either layout controls your own bird.
 | --- | --- | --- |
 | Move left/right | A / D | Left / Right |
 | Flap against gravity | Space | Up |
+| Dash | S | Down |
 | Pick up / drop | E | Enter |
 
 Promotion: **Q** queen, **R** rook, **B** bishop, **N** knight.

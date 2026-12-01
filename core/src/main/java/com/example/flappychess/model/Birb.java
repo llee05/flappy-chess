@@ -1,7 +1,23 @@
 package com.example.flappychess.model;
 
 public class Birb {
-    public record Motion(double x, double y, double velocityX, double velocityY) { }
+    public static final int DASH_STEPS = 10, DASH_COOLDOWN_STEPS = 108;
+    /** Multipliers for acceleration/speed, gravity/fall cap, and flap strength. */
+    public enum Weight {
+        NONE(1, 1, 1), PAWN(.98, 1.02, .99), KNIGHT(.92, 1.08, .97),
+        BISHOP(.92, 1.08, .97), ROOK(.86, 1.14, .95), QUEEN(.80, 1.20, .93), KING(.76, 1.24, .92);
+        final double travel, fall, flap;
+        Weight(double travel, double fall, double flap) { this.travel = travel; this.fall = fall; this.flap = flap; }
+    }
+    public record Motion(double x, double y, double velocityX, double velocityY,
+            Weight weight, int dashSteps, int dashCooldown, int facing, int dashDirection) {
+        public Motion at(double x, double y) {
+            return new Motion(x, y, velocityX, velocityY, weight, dashSteps, dashCooldown, facing, dashDirection);
+        }
+        public Motion(double x, double y, double velocityX, double velocityY) {
+            this(x, y, velocityX, velocityY, Weight.NONE, 0, 0, 1, 1);
+        }
+    }
     // Logical pixels per 60 Hz step (acceleration is pixels per step squared).
     // A flap climbs about one 100px square; horizontal travel is 216px/second.
     private static final double GRAVITY = 0.12;
@@ -19,6 +35,29 @@ public class Birb {
     private double velocityY;
     private int horizontalInput;
     private int stunSteps;
+    private Weight weight = Weight.NONE;
+    private int dashSteps, dashCooldown, facing = 1, dashDirection = 1;
+
+    public void setWeight(Weight weight) { this.weight = weight; }
+    public Weight getWeight() { return weight; }
+    public int getDashSteps() { return dashSteps; }
+    public int getDashCooldown() { return dashCooldown; }
+    public boolean isDashing() { return dashSteps > 0; }
+    public boolean dash() {
+        if (isStunned() || dashCooldown > 0) return false;
+        dashDirection = horizontalInput != 0 ? horizontalInput : Math.abs(velocityX) > .01 ? (velocityX < 0 ? -1 : 1) : facing;
+        facing = dashDirection;
+        dashSteps = DASH_STEPS;
+        dashCooldown = DASH_COOLDOWN_STEPS;
+        return true;
+    }
+    private void restoreFlight(Motion motion) {
+        weight = motion.weight();
+        dashSteps = motion.dashSteps();
+        dashCooldown = motion.dashCooldown();
+        facing = motion.facing();
+        dashDirection = motion.dashDirection();
+    }
 
     private final double width;
     private final double height;
@@ -43,17 +82,20 @@ public class Birb {
         if (stunSteps > 0) {
             return;
         }
-        velocityY = -gravityDirection * JUMP_SPEED;
+        velocityY = -gravityDirection * JUMP_SPEED * weight.flap;
     }
 
     public void setHorizontalInput(int direction) {
         horizontalInput = Integer.compare(direction, 0);
+        if (horizontalInput != 0) facing = horizontalInput;
     }
 
     public void update() {
-        velocityY += GRAVITY * gravityDirection;
+        velocityY += GRAVITY * weight.fall * gravityDirection;
         velocityY = capFallSpeed(velocityY);
         updateHorizontalVelocity();
+        if (dashSteps > 0) dashSteps--;
+        if (dashCooldown > 0) dashCooldown--;
         if (stunSteps > 0) {
             stunSteps--;
         }
@@ -64,21 +106,25 @@ public class Birb {
 
     private double capFallSpeed(double velocity) {
         if (gravityDirection > 0) {
-            return Math.min(velocity, MAX_FALL_SPEED);
+            return Math.min(velocity, MAX_FALL_SPEED * weight.fall);
         }
 
-        return Math.max(velocity, -MAX_FALL_SPEED);
+        return Math.max(velocity, -MAX_FALL_SPEED * weight.fall);
     }
 
     private void updateHorizontalVelocity() {
+        if (dashSteps > 0 && stunSteps == 0) {
+            velocityX = dashDirection * HORIZONTAL_MOVE_SPEED * 2 * weight.travel;
+            return;
+        }
         int effectiveInput = stunSteps > 0 ? 0 : horizontalInput;
         if (effectiveInput != 0) {
-            double targetVelocity = effectiveInput * HORIZONTAL_MOVE_SPEED;
+            double targetVelocity = effectiveInput * HORIZONTAL_MOVE_SPEED * weight.travel;
             double acceleration = Math.signum(velocityX) == -effectiveInput
                     ? HORIZONTAL_TURN_ACCELERATION
                     : HORIZONTAL_ACCELERATION;
 
-            velocityX = moveToward(velocityX, targetVelocity, acceleration);
+            velocityX = moveToward(velocityX, targetVelocity, acceleration * weight.travel);
         } else {
             velocityX *= HORIZONTAL_FRICTION;
         }
@@ -151,6 +197,7 @@ public class Birb {
     }
 
     public void applyBump(double offsetX, double offsetY, double vx, double vy, int stun, double maxWidth, double maxHeight) {
+        dashSteps = 0;
         x += offsetX;
         y += offsetY;
         velocityX = vx;
@@ -161,6 +208,7 @@ public class Birb {
 
     public void stun(int steps) {
         stunSteps = Math.max(0, steps);
+        if (stunSteps > 0) dashSteps = 0;
     }
 
     public boolean isStunned() {
@@ -171,7 +219,7 @@ public class Birb {
         return stunSteps;
     }
 
-    public Motion snapshot() { return new Motion(x, y, velocityX, velocityY); }
+    public Motion snapshot() { return new Motion(x, y, velocityX, velocityY, weight, dashSteps, dashCooldown, facing, dashDirection); }
 
     public void restore(Motion motion) {
         x = motion.x();
@@ -179,9 +227,11 @@ public class Birb {
         velocityX = motion.velocityX();
         velocityY = motion.velocityY();
         stunSteps = 0;
+        restoreFlight(motion);
     }
 
     public void reconcile(Motion motion, double blend) {
+        restoreFlight(motion);
         x += (motion.x() - x) * blend;
         y += (motion.y() - y) * blend;
         velocityX = motion.velocityX();

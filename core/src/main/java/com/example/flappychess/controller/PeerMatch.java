@@ -537,7 +537,7 @@ public final class PeerMatch extends InputAdapter {
         }
         if (!input.action().isMovement()) return;
         if (input.down() && (state.result() != null || state.promotion() != null)) return;
-        if (input.down() && hitStopSteps > 0 && input.action() == GameAction.FLAP) return;
+        if (input.down() && hitStopSteps > 0 && (input.action() == GameAction.FLAP || input.action() == GameAction.DASH)) return;
         int key = input.action().keyFor(ownSide);
         if (input.down()) controls.handleKeyPressed(key);
         else controls.handleKeyReleased(key);
@@ -558,8 +558,10 @@ public final class PeerMatch extends InputAdapter {
         reconcileErrorX -= moveX;
         reconcileErrorY -= moveY;
         int stun = own.getStunSteps();
+        Birb.Motion flight = own.snapshot();
         own.reconcile(new Birb.Motion(own.getX() + moveX, own.getY() + moveY,
-                own.getVelocityX(), own.getVelocityY()), 1.0);
+                own.getVelocityX(), own.getVelocityY(), flight.weight(), flight.dashSteps(), flight.dashCooldown(),
+                flight.facing(), flight.dashDirection()), 1.0);
         own.constrainToBounds(800, 800);
         own.stun(stun);
     }

@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Bounded, reflection-free wire format shared by the JVM tests and browser. */
 final class PeerProtocol {
-    static final int VERSION = 9;
+    static final int VERSION = 10;
     static final int MAX_MESSAGE = 262_144;
 
     static JsonValue packet(String type) {
@@ -261,19 +261,24 @@ final class PeerProtocol {
 
     private static JsonValue motion(Birb.Motion motion) {
         JsonValue array = new JsonValue(ValueType.array);
-        for (double n : new double[] {motion.x(), motion.y(), motion.velocityX(), motion.velocityY()}) {
+        for (double n : new double[] {motion.x(), motion.y(), motion.velocityX(), motion.velocityY(), motion.weight().ordinal(), motion.dashSteps(), motion.dashCooldown(), motion.facing(), motion.dashDirection()}) {
             array.addChild(new JsonValue(n));
         }
         return array;
     }
 
     private static Birb.Motion motion(JsonValue array) {
-        if (!array.isArray() || array.size != 4) throw new IllegalArgumentException("Invalid bird");
+        if (!array.isArray() || array.size != 9) throw new IllegalArgumentException("Invalid bird");
         for (JsonValue element : array) if (!element.isNumber()) throw new IllegalArgumentException("Invalid bird number");
         double[] values = array.asDoubleArray();
         for (double value : values) if (!Double.isFinite(value)) throw new IllegalArgumentException("Non-finite bird");
         if (values[0] < 0 || values[0] > 750 || values[1] < 0 || values[1] > 750
                 || Math.abs(values[2]) > 8 || Math.abs(values[3]) > 8) throw new IllegalArgumentException("Bird bounds");
-        return new Birb.Motion(values[0], values[1], values[2], values[3]);
+        for (int i = 4; i < 9; i++) if (values[i] != Math.rint(values[i])) throw new IllegalArgumentException("Invalid flight state");
+        if (values[4] < 0 || values[4] >= Birb.Weight.values().length || values[5] < 0 || values[5] > Birb.DASH_STEPS
+                || values[6] < 0 || values[6] > Birb.DASH_COOLDOWN_STEPS
+                || Math.abs(values[7]) != 1 || Math.abs(values[8]) != 1) throw new IllegalArgumentException("Flight bounds");
+        return new Birb.Motion(values[0], values[1], values[2], values[3], Birb.Weight.values()[(int) values[4]],
+                (int) values[5], (int) values[6], (int) values[7], (int) values[8]);
     }
 }

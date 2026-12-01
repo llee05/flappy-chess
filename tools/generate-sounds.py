@@ -10,6 +10,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "assets" / "sounds"
 RATE = 22050
 # Frequency sweeps/chords, kept quiet with smooth attack/release to avoid clicks.
 EFFECTS = {
+    "dash": [(0.10, 260, 720)],
     "flap": [(0.07, 380, 600)],
     "pickup": [(0.06, 440, 440), (0.08, 660, 660)],
     "drop": [(0.05, 660, 660), (0.10, 440, 440)],

@@ -121,9 +121,10 @@ public final class GameSession extends InputAdapter {
             advanceDropReturn();
             double prevWhiteX = white.getX(), prevWhiteY = white.getY();
             double prevBlackX = black.getX(), prevBlackY = black.getY();
+            boolean whiteDashed = white.isDashing(), blackDashed = black.isDashing();
             whiteControls.update();
             blackControls.update();
-            resolveBump(prevWhiteX, prevWhiteY, prevBlackX, prevBlackY);
+            resolveBump(prevWhiteX, prevWhiteY, prevBlackX, prevBlackY, whiteDashed, blackDashed);
             accumulator -= STEP;
         }
     }
@@ -151,8 +152,11 @@ public final class GameSession extends InputAdapter {
             if (key == Keys.LEFT || key == Keys.RIGHT) blackControls.handleKeyPressed(key);
             return true;
         }
+        int whiteCooldown = white.getDashCooldown(), blackCooldown = black.getDashCooldown();
         whiteControls.handleKeyPressed(key);
         blackControls.handleKeyPressed(key);
+        if (whiteCooldown == 0 && white.isDashing() && key == Keys.S) feedback.emit(DASH, Side.WHITE, birdSquare(white));
+        if (blackCooldown == 0 && black.isDashing() && key == Keys.DOWN) feedback.emit(DASH, Side.BLACK, birdSquare(black));
         if (key == Keys.SPACE && !white.isStunned()) feedback.emit(FLAP, Side.WHITE, birdSquare(white));
         if (key == Keys.UP && !black.isStunned()) feedback.emit(FLAP, Side.BLACK, birdSquare(black));
         if (key == Keys.E && !white.isStunned()) toggleCarry(Side.WHITE, white);
@@ -191,7 +195,7 @@ public final class GameSession extends InputAdapter {
     /** Predict movement only; guest pickup, promotion, and outcomes wait for the host. */
     public void predict(Side side, GameAction action, boolean down) {
         if (!action.isMovement() || down && (isGameOver() || chess.hasPendingPromotion())) return;
-        if (down && hitStopSteps > 0 && action == GameAction.FLAP) return;
+        if (down && hitStopSteps > 0 && (action == GameAction.FLAP || action == GameAction.DASH)) return;
         BirbController controls = side == Side.WHITE ? whiteControls : blackControls;
         if (down) controls.handleKeyPressed(action.keyFor(side));
         else controls.handleKeyReleased(action.keyFor(side));
@@ -305,19 +309,32 @@ public final class GameSession extends InputAdapter {
         dropReturn = remaining > 0 ? dropReturn.withStepsRemaining(remaining) : null;
     }
 
-    private void resolveBump(double prevWhiteX, double prevWhiteY, double prevBlackX, double prevBlackY) {
+    private void resolveBump(double prevWhiteX, double prevWhiteY, double prevBlackX, double prevBlackY, boolean whiteDashed, boolean blackDashed) {
         if (bumpCooldown > 0) {
             bumpCooldown--;
             return;
         }
-        if (isGameOver() || chess.hasPendingPromotion() || !white.overlaps(black)) return;
+        if (isGameOver() || chess.hasPendingPromotion()) return;
         double rvx = white.getVelocityX() - black.getVelocityX();
         double rvy = white.getVelocityY() - black.getVelocityY();
         double impactSpeed = Math.hypot(rvx, rvy);
         if (impactSpeed < MIN_BUMP_SPEED) return;
+        boolean swept = !white.overlaps(black);
+        if (swept) {
+            // Leaving an existing overlap is separation, not a new crossing.
+            if (Math.abs(prevWhiteX - prevBlackX) < 50 && Math.abs(prevWhiteY - prevBlackY) < 50) return;
+            double contact = sweptContact(prevWhiteX - prevBlackX, prevWhiteY - prevBlackY,
+                    (white.getX() - prevWhiteX) - (black.getX() - prevBlackX),
+                    (white.getY() - prevWhiteY) - (black.getY() - prevBlackY));
+            if (contact < 0) return;
+            white.reconcile(white.snapshot().at(prevWhiteX + (white.getX() - prevWhiteX) * contact,
+                    prevWhiteY + (white.getY() - prevWhiteY) * contact), 1);
+            black.reconcile(black.snapshot().at(prevBlackX + (black.getX() - prevBlackX) * contact,
+                    prevBlackY + (black.getY() - prevBlackY) * contact), 1);
+        }
         double prevDist = Math.hypot(prevWhiteX - prevBlackX, prevWhiteY - prevBlackY);
         double dist = Math.hypot(white.getX() - black.getX(), white.getY() - black.getY());
-        if (dist > prevDist + 1e-6 && prevDist >= 10) return;
+        if (!swept && dist > prevDist + 1e-6 && prevDist >= 10) return;
 
         double impactX = clamp((white.getX() + black.getX()) / 2.0 + 25.0, 0, 800);
         double impactY = clamp((white.getY() + black.getY()) / 2.0 + 25.0, 0, 800);
@@ -366,11 +383,15 @@ public final class GameSession extends InputAdapter {
             }
         }
 
+        double dashImpact = (bumper == Side.WHITE ? whiteDashed : blackDashed) ? 1.25 : 1;
         double bumpedVx = carrying ? BUMP_KNOCKBACK_X : EMPTY_BUMP_KNOCKBACK_X;
         double bumpedVy = carrying ? BUMP_KNOCKBACK_Y : EMPTY_BUMP_KNOCKBACK_Y;
         double bumperVx = carrying ? BUMP_RECOIL_X : EMPTY_BUMP_RECOIL_X;
         double bumperVy = carrying ? BUMP_RECOIL_Y : EMPTY_BUMP_RECOIL_Y;
 
+        bumpedVx = Math.min(8, bumpedVx * dashImpact);
+        bumpedVy = Math.min(8, bumpedVy * dashImpact);
+        updateWeights();
         double whiteVx = -pushX * (bumped == Side.WHITE ? bumpedVx : bumperVx);
         double whiteVy = -pushY * (bumped == Side.WHITE ? bumpedVy : bumperVy);
         double blackVx = pushX * (bumped == Side.BLACK ? bumpedVx : bumperVx);
@@ -393,6 +414,23 @@ public final class GameSession extends InputAdapter {
         lastBump = new BumpImpact(eventSequence, impactX, impactY, impactSpeed, carrying);
     }
 
+    // Sweep the relative center through the Minkowski-expanded 50px bird box.
+    private static double sweptContact(double x, double y, double dx, double dy) {
+        double enter = 0, exit = 1;
+        double[] positions = {x, y}, velocities = {dx, dy};
+        for (int i = 0; i < 2; i++) {
+            double p = positions[i], v = velocities[i];
+            if (Math.abs(v) < 1e-9) { if (Math.abs(p) >= 50) return -1; }
+            else {
+                double a = (-50 - p) / v, b = (50 - p) / v;
+                enter = Math.max(enter, Math.min(a, b));
+                exit = Math.min(exit, Math.max(a, b));
+                if (enter > exit) return -1;
+            }
+        }
+        return enter <= exit && exit > 0 ? enter : -1;
+    }
+
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
     }
@@ -404,11 +442,23 @@ public final class GameSession extends InputAdapter {
         String symbol = chess.toggleCarryAt(square);
         carrier = symbol == null ? null : side;
         if (carrier != null) dropReturn = null;
+        updateWeights();
         var move = chess.consumeCompletedMove();
         if (move != null) finishMove(move, square);
         else if (from == Square.NONE) feedback.emit(carrier == null ? NO_PIECE : PICKUP, side, square);
         else if (carrier == null) feedback.emit(CANCEL, side, square);
         else if (!chess.hasPendingPromotion()) feedback.emit(ILLEGAL_DROP, side, square);
+    }
+
+    private void updateWeights() {
+        Birb.Weight weight = Birb.Weight.NONE;
+        Square square = boardView.getHiddenPieceSquare();
+        if (carrier != null && !chess.hasPendingPromotion() && square != Square.NONE) {
+            Piece piece = boardView.getBoard().getPiece(square);
+            if (piece != Piece.NONE) weight = Birb.Weight.valueOf(piece.getPieceType().name());
+        }
+        white.setWeight(carrier == Side.WHITE ? weight : Birb.Weight.NONE);
+        black.setWeight(carrier == Side.BLACK ? weight : Birb.Weight.NONE);
     }
 
     private static Square birdSquare(Birb bird) {
@@ -418,6 +468,7 @@ public final class GameSession extends InputAdapter {
     private void finishMove(ChessController.CompletedMove move, Square destination) {
         if (move == null) return;
         carrier = null;
+        updateWeights();
         dropReturn = null;
         history.add(move);
         if (isTimed()) clock.addIncrement(move.side(), settings.incrementMillis());

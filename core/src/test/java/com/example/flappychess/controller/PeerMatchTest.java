@@ -66,6 +66,104 @@ class PeerMatchTest {
         assertEquals(expected.velocityY(), actual.velocityY(), 1e-7);
     }
 
+    @Test void weightedDashStateRoundTripsAndGuestPredictsBothLayouts() {
+        Pair pair = new Pair(Duration.ofMinutes(5), "k7/4q3/8/8/8/8/8/K7 b - - 0 1");
+        pair.host.getSession().getBlack().setY(125);
+        pair.host.getSession().command(Side.BLACK, GameAction.CARRY, true);
+        pair.host.getSession().command(Side.BLACK, GameAction.CARRY, false);
+        pair.advance(6);
+        assertEquals(com.example.flappychess.model.Birb.Weight.QUEEN, pair.guest.getSession().getBlack().getWeight());
+        pair.press(pair.guest, Keys.E);
+        pair.advance(6); // Guest carry intent is applied on the host input timeline.
+        assertEquals(com.example.flappychess.model.Birb.Weight.NONE, pair.guest.getSession().getBlack().getWeight());
+        pair.press(pair.guest, Keys.E);
+        pair.advance(6);
+        pair.guest.keyDown(Keys.D);
+        pair.guest.keyDown(Keys.S);
+        assertTrue(pair.guest.getSession().getBlack().isDashing());
+        pair.guest.keyUp(Keys.S); pair.flush();
+        pair.advance(6);
+        var state = pair.host.getSession().snapshot();
+        assertEquals(state, PeerProtocol.snapshot(PeerProtocol.snapshot(state)));
+        assertTrue(pair.host.getSession().getBlack().isDashing());
+        assertEquals(pair.host.getSession().getBlack().getDashCooldown(), pair.guest.getSession().getBlack().getDashCooldown(), 2);
+        pair.guest.keyUp(Keys.D); pair.flush(); pair.advance(120);
+        pair.guest.keyDown(Keys.DOWN); pair.flush();
+        assertTrue(pair.guest.getSession().getBlack().isDashing());
+        pair.advance(2);
+        assertTrue(pair.host.getSession().getBlack().isDashing());
+    }
+
+    @Test void protocolRejectsOutOfRangeDashAndWeightState() {
+        Pair pair = new Pair();
+        for (int index = 4; index < 9; index++) {
+            JsonValue state = PeerProtocol.snapshot(pair.host.getSession().snapshot());
+            state.get("white").get(index).set(9999L, "9999");
+            assertThrows(IllegalArgumentException.class, () -> PeerProtocol.snapshot(state));
+        }
+    }
+
+    @Test void hostInterruptionAndRecoveryPreserveWeightedDashState() {
+        Pair pair = new Pair(Duration.ofMinutes(5), "k7/4q3/8/8/8/8/8/K7 b - - 0 1");
+        GameSession game = pair.host.getSession();
+        game.getBlack().setY(125);
+        game.command(Side.BLACK, GameAction.CARRY, true);
+        game.command(Side.BLACK, GameAction.CARRY, false);
+        pair.press(pair.guest, Keys.DOWN);
+        var before = game.getBlack().snapshot();
+        pair.time.set(4_000_000_000L);
+        pair.host.pulse(); pair.flush();
+        assertTrue(pair.host.isInterrupted());
+        assertEquals(before, pair.guest.getSession().getBlack().snapshot());
+        for (int i = 0; i < 8; i++) {
+            pair.time.addAndGet(250_000_000L); pair.host.pulse(); pair.flush();
+        }
+        assertFalse(pair.host.isInterrupted());
+        assertEquals(before, pair.guest.getSession().getBlack().snapshot());
+        pair.advance(12);
+        assertEquals(com.example.flappychess.model.Birb.Weight.QUEEN, pair.guest.getSession().getBlack().getWeight());
+        assertEquals(game.getBlack().getDashCooldown(), pair.guest.getSession().getBlack().getDashCooldown(), 2);
+        assertFalse(pair.guest.getSession().getBlack().isDashing());
+    }
+
+    @Test void latencyAwareDashReplayPreservesWeightCooldownAndDoesNotRepeatHeldDash() {
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        long lagNanos = 150_000_000L;
+        var wires = new java.util.ArrayList<DelayedWire>();
+        java.util.function.Supplier<GameSession> sessions = () -> {
+            ChessGameModel model = new ChessGameModel();
+            model.restorePosition("k7/4q3/8/8/8/8/8/K7 b - - 0 1");
+            GameSession game = new GameSession(model, MatchSettings.UNTIMED, now::get);
+            game.getBlack().setY(125);
+            game.command(Side.BLACK, GameAction.CARRY, true);
+            game.command(Side.BLACK, GameAction.CARRY, false);
+            return game;
+        };
+        PeerMatch host = new PeerMatch(true, text -> wires.add(new DelayedWire(now.get() + lagNanos, false, text)), now::get, sessions);
+        PeerMatch guest = new PeerMatch(false, text -> wires.add(new DelayedWire(now.get() + lagNanos, true, text)), now::get, sessions);
+        host.open(); guest.open();
+        for (int step = 0; step < 180; step++) {
+            now.addAndGet(16_666_667L);
+            deliverDueWires(wires, now.get(), host, guest, null);
+            host.update(1f / 60); guest.update(1f / 60);
+        }
+        guest.keyDown(Keys.A); guest.keyDown(Keys.S);
+        assertTrue(guest.getSession().getBlack().isDashing());
+        boolean hostDashed = false;
+        for (int step = 0; step < 180; step++) {
+            now.addAndGet(16_666_667L);
+            deliverDueWires(wires, now.get(), host, guest, null);
+            host.update(1f / 60); guest.update(1f / 60);
+            hostDashed |= host.getSession().getBlack().isDashing();
+            assertEquals(com.example.flappychess.model.Birb.Weight.QUEEN, guest.getSession().getBlack().getWeight());
+            if (step > 40) assertEquals(host.getSession().getBlack().getDashCooldown(), guest.getSession().getBlack().getDashCooldown(), 2);
+        }
+        assertTrue(hostDashed);
+        assertFalse(host.getSession().getBlack().isDashing());
+        assertEquals(0, guest.getSession().getBlack().getDashCooldown());
+        assertFalse(guest.isDisconnected());
+    }
+
     @Test void handshakeStartsOneSharedMatchWithFiveMinuteClocks() {
         Pair pair = new Pair();
         assertTrue(pair.host.isStarted());
@@ -832,7 +930,7 @@ class PeerMatchTest {
     }
 
     @Test void protocolVersionMatchesExpectedVersion() {
-        assertEquals(9, PeerMatch.protocolVersion());
+        assertEquals(10, PeerMatch.protocolVersion());
         assertEquals(PeerProtocol.VERSION, PeerMatch.protocolVersion());
     }
 
