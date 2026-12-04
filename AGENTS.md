@@ -77,7 +77,7 @@ can be overridden in `peer-config.js`. The npm dependency is for local tests onl
 `mobile.js` owns responsive touch UI and pointer lifetimes; `MobileControls`
 bridges intent through the current input processor and sizes the canvas from its
 DOM bounds. Touch layouts crop the renderer to the board without changing model
-coordinates; clocks, setup, promotion, review, and rematches use native HTML controls.
+coordinates; clocks, setup, promotion, and rematches use native HTML controls.
 
 ## Gameplay and timing invariants
 

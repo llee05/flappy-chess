@@ -135,24 +135,24 @@ npm ci --prefix web --ignore-scripts  # Install the test-only local PeerServer
 CHROME_BIN=google-chrome ./gradlew :web:browserTest
 ```
 
-`./gradlew :web:networkTest` runs the lobby and online readiness unit checks
-using Node.js, without Chromium or a signaling server. They also run in the normal
-`check` and `build` tasks; HTTP header checks use the Java 17 JDK.
+`./gradlew :web:networkTest` runs the lobby, online readiness, presentation, and
+HTTP header unit checks using Node.js, without Chromium or a signaling server.
+They also run in the normal `check` and `build` tasks; HTTP header checks use
+the Java 17 JDK.
 
 The local-play smoke check uses Chromium's DevTools protocol without npm
 dependencies. It loads the game under `/flappy-chess/`, exercises pickup/drop,
 keyboard input, coasting after focus loss, resizing, WebGL, and returning to the
 start screen. Mobile checks use real touch events at phone, landscape, and tablet
 sizes to verify simultaneous steering/flapping, single-press flaps, cancelled
-touches, focus release, legal delivery, setup, results, review, and color swaps.
+touches, focus release, legal delivery, setup, results, and color swaps.
 The peer check uses a local signaling server and real WebRTC data
 channels between a desktop host and a touch-controlled phone guest, verifies
 random matchmaking (pairing two players while a third continues searching, plus
 cancelling a search), exercises moves from both players, rejects a
 third player from an active invite room, and verifies disconnect and missing-room feedback. It does not
 contact public signaling or TURN services. Screenshots are saved under
-`web/build/reports/browser/`. Regular `build` runs all JVM and Node unit tests and compiles the
-browser distribution; browser checks are separate tasks and both run in CI.
+`web/build/reports/browser/`. Browser checks are separate tasks and both run in CI.
 
 ### Connection services
 
@@ -224,8 +224,8 @@ keep the match's time control. The browser remembers your last choice. Flight Sc
 
 The desktop opens a **New match** setup screen. Use **Up/Down** or **Tab** to
 select an option, **Left/Right** or **Space** to change it, and **Enter** to start.
-The highlighted choice shows keyboard focus. You can also click choices and **Start**. Match setup cannot be reopened from the timers-only
-in-match screen.
+The highlighted choice shows keyboard focus. You can also click choices and **Start**.
+Match setup cannot be reopened during play.
 
 For solo play in the browser, choose **VS AI**, then pick a chess level; the game
 starts straight away. The picker preselects your last level, and **Back** or
@@ -264,7 +264,7 @@ touch players can use **Lobby** and **Sound** in the match header. Setup, help,
 review, and export shortcuts are unavailable during play. Board feedback remains visible.
 
 The previous move's origin and destination stay highlighted on the board. Move,
-capture, and PGN data are still recorded by the game, but the timers-only HUD
+capture, and PGN data are still recorded by the game, but the HUD
 does not expose the move log, review, or export actions.
 
 Dash bursts horizontally for ten physics steps, with a 1.8-second cooldown from activation.
@@ -300,6 +300,9 @@ After a game ends, **R / Again** keeps colors and **X / Swap** swaps them.
 Timed matches charge the active player's clock during promotion and while the
 window is unfocused. The bonus is added only when a legal move is complete,
 including the promotion choice. Invalid drops and cancelled pickups add no time.
+
+Automatic material draws and timeout results use the same possible-mate material
+policy: K+N versus K+N remains playable, while a lone king cannot win on time.
 
 ## Project layout
 
