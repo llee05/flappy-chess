@@ -1,5 +1,6 @@
 package com.example.flappychess.controller;
 
+import com.example.flappychess.model.ChessGameModel;
 import com.example.flappychess.model.SoloSettings.ChessLevel;
 import com.github.bhlangonijr.chesslib.Board;
 import com.github.bhlangonijr.chesslib.Piece;
@@ -54,7 +55,9 @@ final class ChessSearch {
                     finish(board.isKingAttacked() ? -100_000 - node.depth : 0);
                     continue;
                 }
-                if (board.isRepetition() || board.isInsufficientMaterial() || board.getHalfMoveCounter() >= 100) {
+                if (board.isRepetition() || board.getHalfMoveCounter() >= 100
+                        || !ChessGameModel.hasSufficientMatingMaterial(board, Side.WHITE)
+                        && !ChessGameModel.hasSufficientMatingMaterial(board, Side.BLACK)) {
                     finish(0); continue;
                 }
                 if (node.depth == 0) { finish(evaluate()); continue; }
