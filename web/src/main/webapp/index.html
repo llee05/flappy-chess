@@ -20,6 +20,14 @@
         <div id="white-clock" class="clock white"><strong id="white-time">5:00</strong></div>
         <div id="black-clock" class="clock black"><strong id="black-time">5:00</strong></div>
       </div>
+      <nav class="match-actions" aria-label="Match controls">
+        <button id="match-lobby" type="button" data-key="ESCAPE">Lobby</button>
+        <button id="match-sound" type="button" data-key="M" aria-pressed="true">Sound</button>
+      </nav>
+      <section id="mobile-lesson" hidden aria-labelledby="mobile-lesson-title">
+        <strong id="mobile-lesson-title"></strong>
+        <p id="mobile-lesson-instruction"></p>
+      </section>
     </header>
     <div id="board-stage">
       <aside id="network-interruption" hidden role="status" aria-live="polite"></aside>
@@ -105,14 +113,14 @@
 
         <nav class="lobby-secondary" aria-label="More ways to play and lobby controls">
           <button id="tutorial" class="secondary-button" type="button" disabled><svg class="utility-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./art/menu-icons.svg#wing"/></svg><span>Flight School</span></button>
-          <button id="lobby-sound" class="secondary-button icon-button" type="button" data-key="M" aria-label="Toggle sound" aria-pressed="true">
+          <button id="lobby-sound" class="secondary-button icon-button" type="button" aria-label="Toggle sound" aria-pressed="true">
             <svg class="utility-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./art/menu-icons.svg#speaker"/><path class="sound-slash" d="M1 21H4V18H7V15H10V12H13V9H16V6H19V3H22V6H20V9H17V12H14V15H11V18H8V21H5V24H1Z"/></svg><span>Sound</span>
           </button>
           <button id="lobby-menu" class="secondary-button icon-button" type="button" aria-expanded="false" aria-controls="lobby-details" aria-label="Show match settings">
             <svg class="utility-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./art/menu-icons.svg#gear"/></svg><span>Settings</span>
           </button>
         </nav>
-        <p id="status" class="sr-only" role="status" aria-live="polite">Loading the game...</p>
+        <p id="status" role="status" aria-live="polite">Loading the game...</p>
       </section>
 
       <section id="share-room" class="share-card" hidden>
@@ -193,12 +201,8 @@
       <button id="return-lobby" type="button">BACK TO LOBBY</button>
     </article>
   </section>
+  <script src="./startup.js"></script>
   <script>
-    window.addEventListener('error', () => {
-      document.getElementById('welcome').hidden = false;
-      for (const id of ['play', 'tutorial', 'solo', 'matchmake', 'challenge', 'host', 'join']) document.getElementById(id).disabled = true;
-      document.getElementById('status').textContent = 'The game could not start. Refresh to retry with WebGL enabled.';
-    });
     document.getElementById('lobby-menu').addEventListener('click', event => {
       const welcome = document.getElementById('welcome');
       const open = welcome.classList.toggle('menu-open');

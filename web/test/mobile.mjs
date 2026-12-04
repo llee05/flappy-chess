@@ -39,6 +39,11 @@ export async function checkMobile(browser) {
     assert.equal(await evaluate("[...document.querySelectorAll('.pad-buttons button')].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"), true);
   };
   await layoutFits();
+  const originalSound = await evaluate('document.body.dataset.sound');
+  await touch.tap('#match-sound');
+  await until(() => evaluate(`document.body.dataset.sound !== '${originalSound}'`), 'muting with touch Sound');
+  await touch.tap('#match-sound');
+  await until(() => evaluate(`document.body.dataset.sound === '${originalSound}'`), 'restoring touch Sound');
   assert.equal(await evaluate("document.querySelectorAll('.touch-pad .dash').length"), 2);
   assert.equal(await evaluate("[...document.querySelectorAll('.touch-pad .dash')].every(b => b.textContent === 'Dash')"), true);
   await sleep(800);
@@ -84,7 +89,7 @@ export async function checkMobile(browser) {
     await screenshot('mobile-' + name);
   }
   await size(390, 844);
-  await press('Escape', 'Escape', 27);
+  await touch.tap('#match-lobby');
   await until(() => evaluate("document.getElementById('play')?.disabled === false && !document.body?.dataset.game"), 'returning to the mobile lobby');
   await evaluate("document.getElementById('match-minutes').value = '1'; document.getElementById('match-minutes').dispatchEvent(new Event('change')); document.getElementById('play').click()");
   await until(() => evaluate("document.body.dataset.game === 'ready' && document.getElementById('white-clock').classList.contains('active')"), 'starting a fresh mobile match');
@@ -105,8 +110,8 @@ export async function checkMobile(browser) {
   await frame();
   await until(() => evaluate("document.getElementById('touch-first').dataset.side === 'BLACK'"), 'touch pad following swapped player colors');
   assert.match(await evaluate("document.querySelector('#touch-first .flap').textContent"), /↓/);
-  await press('Escape', 'Escape', 27);
-  await until(async () => { await frame(); return evaluate("document.getElementById('solo')?.disabled === false && !document.body?.dataset.game"); }, 'leaving mobile play with Escape');
+  await touch.tap('#match-lobby');
+  await until(async () => { await frame(); return evaluate("document.getElementById('solo')?.disabled === false && !document.body?.dataset.game"); }, 'leaving mobile play with touch Lobby');
   await evaluate("document.getElementById('match-minutes').value = '0'; document.getElementById('match-minutes').dispatchEvent(new Event('change')); document.getElementById('solo-side').value = 'BLACK'; document.getElementById('solo-side').dispatchEvent(new Event('change')); document.getElementById('solo').click()");
   await until(() => evaluate("!document.getElementById('level-panel').hidden"), 'opening the mobile level picker');
   await screenshot('mobile-level-picker');
@@ -117,8 +122,10 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('touch-first').dataset.side"), 'BLACK');
   assert.equal(await evaluate("document.getElementById('solo-summary').dataset.chess"), 'SPARROW', 'Touch picks the solo level');
   await screenshot('mobile-solo-black');
+  await touch.tap('#match-lobby');
+  await until(async () => { await frame(); return evaluate("!document.body?.dataset.game"); }, 'leaving solo with touch Lobby');
   await checkTouchLesson(browser);
-  console.log('Mobile checks passed: responsive layouts, multi-touch, single flaps, cancellation, focus, delivery, swaps, Escape, the touch level picker, and solo ownership.');
+  console.log('Mobile checks passed: responsive layouts, multi-touch, single flaps, cancellation, focus, delivery, swaps, touch Lobby/Sound, the touch level picker, and solo ownership.');
 }
 
 async function checkTouchLesson(browser) {
@@ -134,6 +141,13 @@ async function checkTouchLesson(browser) {
   await evaluate("document.getElementById('tutorial').click()");
   const stage = expected => until(() => evaluate(`document.getElementById('lesson-summary').dataset.stage === '${expected}'`), 'touch lesson: ' + expected);
   await stage('WHITE_FLY');
+  assert.equal(await evaluate(`(() => {
+    const lesson = document.getElementById('mobile-lesson'), rect = lesson.getBoundingClientRect();
+    return !lesson.hidden && getComputedStyle(lesson).visibility === 'visible'
+      && rect.width > 0 && rect.height > 0 && rect.bottom <= innerHeight;
+  })()`), true, 'Lesson instructions must be visible outside the board');
+  assert.match(await evaluate("document.getElementById('mobile-lesson-instruction').textContent"), /arrows.*Flap/);
+
   assert.match(await evaluate("document.getElementById('lesson-summary').textContent"), /A \/ D steer.*SPACE/);
   assert.equal(await evaluate("document.getElementById('white-time').textContent"), 'Untimed');
   await touch.down('[data-hold="D"]');
@@ -162,4 +176,6 @@ async function checkTouchLesson(browser) {
   await screenshot('mobile-flight-school-complete');
   await touch.tap('#mobile-complete [data-key="ENTER"]');
   await until(() => evaluate("document.body.dataset.mode === 'local'"), 'starting a match after the touch lesson');
+  await touch.tap('#match-lobby');
+  await until(() => evaluate("!document.body?.dataset.game"), 'leaving lesson match with touch Lobby');
 }

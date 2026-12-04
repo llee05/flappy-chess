@@ -123,7 +123,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
                     if (point.x >= 650 && point.x <= 950 && point.y >= 260 && point.y <= 320) startConfiguredMatch();
                     return true;
                 }
-                if (session.getChess().hasPendingPromotion()) {
+                if (!session.isGameOver() && session.getChess().hasPendingPromotion()) {
                     int key = GameRenderer.promotionKeyAt(point);
                     if (key != Keys.UNKNOWN) {
                         match.keyDown(key);

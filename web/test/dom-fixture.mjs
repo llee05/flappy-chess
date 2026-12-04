@@ -1,0 +1,51 @@
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+// Minimal DOM boundary for executing the real presentation scripts without a browser.
+export function fixture() {
+  class Element {
+    _hidden = false;
+    get hidden() { return this._hidden; }
+    set hidden(value) { this._hidden = Boolean(value); }
+    disabled = false; value = ''; textContent = ''; dataset = {}; options = [];
+    attributes = new Map(); listeners = new Map(); children = []; classes = new Set();
+    classList = {
+      add: name => this.classes.add(name), remove: name => this.classes.delete(name),
+      toggle: (name, on) => { if (on) this.classes.add(name); else this.classes.delete(name); }
+    };
+    addEventListener(name, callback) {
+      const callbacks = this.listeners.get(name) || [];
+      callbacks.push(callback); this.listeners.set(name, callbacks);
+    }
+    dispatchEvent(event) { for (const callback of this.listeners.get(event.type) || []) callback(event); }
+    setAttribute(name, value) { this.attributes.set(name, value); }
+    removeAttribute(name) { this.attributes.delete(name); }
+    append(child) { this.children.push(child); }
+    focus() {}
+    setPointerCapture() {}
+    querySelector(selector) { return this.parts?.[selector]; }
+    querySelectorAll() { return this.children; }
+  }
+  const elements = new Map();
+  const byId = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
+  const holds = [], actions = [], writes = [];
+  const window = new Element();
+  const document = new Element();
+  Object.assign(document, { body: new Element(), getElementById: byId,
+    createElement: () => new Element(), querySelectorAll: selector => selector === '[data-hold]' ? holds : actions });
+  const storage = new Map();
+  const localStorage = { getItem: key => storage.get(key) ?? null,
+    setItem(key, value) { writes.push([key, value]); storage.set(key, value); } };
+  const media = { matches: true, addEventListener() {} };
+  return { byId, window, document, holds, actions, writes, storage, media,
+    button(key, hold = false) {
+      const button = new Element(); button.dataset[hold ? 'hold' : 'key'] = key;
+      (hold ? holds : actions).push(button); return button;
+    },
+    async run(name) {
+      const source = await readFile(new URL('../src/main/webapp/' + name, import.meta.url), 'utf8');
+      vm.runInNewContext(source, { window, document, localStorage, matchMedia: () => media,
+        Event: class { constructor(type) { this.type = type; } } });
+    }
+  };
+}

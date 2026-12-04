@@ -105,7 +105,7 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .mobile .mobile-only { display: block; }
 .mobile #canvas { pointer-events: none; }
 .mobile #mobile-hud { position: relative; flex: 0 0 auto; padding: 7px 10px; }
-.mobile #board-stage { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1; }
+.mobile #board-stage { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; aspect-ratio: 1; }
 .mobile button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .action-grid button {
   min-height: 44px; margin: 0; padding: 8px; border-top-width: 2px; font-size: 13px;
@@ -377,7 +377,7 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 #welcome .level-choice small { min-width: 22px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
 #welcome .level-choice.current { border-color: #fff6d8; box-shadow: inset 0 0 0 2px #e6a84f, 0 3px 0 #60372f; }
 #welcome .level-back { justify-self: center; width: 45%; background: #355570; }
-#welcome #status.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+#welcome #status { margin: 12px 18px 0; color: #202538; font-size: 12px; line-height: 1.5; }
 .share-card {
   position: fixed;
   z-index: 6;
@@ -464,3 +464,8 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #welcome .mode-button, #welcome .lobby-secondary button { transition: none; }
 }
+
+.match-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.match-actions button { min-height: 44px; margin: 0; padding: 6px 14px; font-size: 12px; }
+#mobile-lesson { margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
+#mobile-lesson p { margin: 4px 0 0; }

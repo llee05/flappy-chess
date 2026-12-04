@@ -283,6 +283,7 @@ public final class GameRenderer implements Disposable {
         if (boardOnly) return;
         drawClockCard(game, Side.BLACK, 590);
         drawClockCard(game, Side.WHITE, 98);
+        if (school != null && !school.isComplete()) stepped(172, 168, 224, 232, PANEL, GOLD);
     }
 
     private void drawClockCard(GameSession game, Side side, float y) {
@@ -327,6 +328,24 @@ public final class GameRenderer implements Disposable {
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
         drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
+        if (school != null && !school.isComplete()) {
+            float y = lessonText(school.title(), 382, GOLD);
+            lessonText(school.instruction(), y - 16, CREAM);
+        }
+    }
+
+    private float lessonText(String value, float y, Color color) {
+        String line = "";
+        for (String word : value.toUpperCase(Locale.ROOT).split(" ")) {
+            if (!line.isEmpty() && (line.length() + word.length() + 1) > 16) {
+                text(line, 188, y, 2, color);
+                y -= 22;
+                line = "";
+            }
+            line += (line.isEmpty() ? "" : " ") + word;
+        }
+        text(line, 188, y, 2, color);
+        return y - 22;
     }
 
     private CompletedMove lastMove(GameSession game) {

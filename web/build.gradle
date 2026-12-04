@@ -31,8 +31,8 @@ tasks.named('assemble') { dependsOn 'dist' }
 
 tasks.register('networkTest', Exec) {
     group = 'verification'
-    description = 'Check online lobby and readiness publication in Node, without a browser.'
-    commandLine 'node', '--test', file('test/network.test.mjs').absolutePath
+    description = 'Check lobby, readiness and presentation in Node, without a browser.'
+    commandLine(['node', '--test'] + fileTree('test') { include '*.test.mjs' }.files.sort().collect { it.absolutePath })
 }
 
 tasks.register('run', JavaExec) {

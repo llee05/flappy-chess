@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fixture } from './dom-fixture.mjs';
+
+async function mobile() {
+  const dom = fixture();
+  for (const id of ['touch-first', 'touch-second']) {
+    const pad = dom.byId(id);
+    pad.parts = { '.flap': dom.byId(id + '-flap'), '.carry': dom.byId(id + '-carry') };
+  }
+  const lobby = dom.button('ESCAPE'), sound = dom.button('M'), steering = dom.button('A', true);
+  await dom.run('mobile.js');
+  return { ...dom, lobby, sound, steering };
+}
+const playing = { white: '5:00', black: '5:00', turn: 'WHITE', title: '', instruction: '' };
+
+test('ended result takes precedence over a pending promotion', async () => {
+  const { window, byId } = await mobile();
+  byId('history-summary').dataset.ended = 'true';
+  window.FlappyMobile.present({ ...playing, promotion: true, result: 'Black wins', reason: 'White ran out of time' });
+  assert.equal(byId('mobile-dialog').hidden, false);
+  assert.equal(byId('mobile-dialog-title').textContent, 'Black wins');
+  assert.equal(byId('mobile-dialog-note').textContent, 'White ran out of time');
+  assert.equal(byId('mobile-promotion').hidden, true);
+  assert.equal(byId('mobile-result').hidden, false);
+  assert.equal(byId('touch-first').hidden, true);
+});
+
+test('live promotion still offers choices only to its owner', async () => {
+  const { window, byId } = await mobile();
+  window.FlappyMobile.present({ ...playing, promotion: true, ownSide: 'WHITE' });
+  assert.equal(byId('mobile-promotion').hidden, false);
+  assert.equal(byId('mobile-dialog-title').textContent, 'Choose promotion');
+  window.FlappyMobile.present({ ...playing, promotion: true, ownSide: 'BLACK' });
+  assert.equal(byId('mobile-promotion').hidden, true);
+  assert.equal(byId('mobile-dialog-note').textContent, 'Your opponent is choosing a piece.');
+});
+
+test('Lobby and Sound release held touches before dispatching lifecycle keys', async () => {
+  const { window, lobby, sound, steering } = await mobile();
+  const events = [];
+  window.FlappyMobile.bind((key, down) => events.push([key, down]), () => events.push('release'));
+  for (const button of [lobby, sound]) {
+    steering.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 4, preventDefault() {} });
+    button.dispatchEvent({ type: 'click' });
+    assert.deepEqual(events.splice(0), [['A', true], ['A', false], 'release',
+      [button.dataset.key, true], [button.dataset.key, false]]);
+  }
+});
+
+test('lesson stage and touch instructions are presented during flight and hidden after leaving', async () => {
+  const { window, byId } = await mobile();
+  window.FlappyMobile.present({ ...playing, tutorial: true, title: 'WHITE: TAKE FLIGHT',
+    instruction: 'Hold arrows to steer. Tap Flap to fly up to E2.' });
+  assert.equal(byId('mobile-lesson').hidden, false);
+  assert.equal(byId('mobile-lesson-title').textContent, 'WHITE: TAKE FLIGHT');
+  assert.equal(byId('mobile-lesson-instruction').textContent, 'Hold arrows to steer. Tap Flap to fly up to E2.');
+  window.FlappyMobile.present(playing);
+  assert.equal(byId('mobile-lesson').hidden, true);
+});
+
+test('startup and script download failures expose a visible retry status and disable play', async () => {
+  const dom = fixture();
+  dom.byId('welcome').hidden = true;
+  await dom.run('startup.js');
+  dom.window.dispatchEvent({ type: 'error', target: { tagName: 'SCRIPT', src: './game.js' } });
+  assert.equal(dom.byId('welcome').hidden, false);
+  assert.equal(dom.byId('status').hidden, false);
+  assert.match(dom.byId('status').textContent, /could not start.*Refresh/);
+  for (const id of ['play', 'tutorial', 'solo', 'matchmake', 'challenge', 'host', 'join']) {
+    assert.equal(dom.byId(id).disabled, true);
+  }
+});
+
+test('unchanged sound sync paints the saved preference once without repeated storage writes', async () => {
+  const dom = fixture();
+  for (const [id, value] of Object.entries({ 'match-minutes': '5', 'match-increment': '0',
+    'solo-side': 'WHITE', 'solo-chess': 'EGG', 'solo-flight': 'NORMAL' })) {
+    Object.assign(dom.byId(id), { value, options: [{ value, textContent: value }] });
+  }
+  dom.storage.set('flappy-chess-sound', 'false');
+  await dom.run('settings.js');
+  assert.equal(dom.window.FlappySound.enabled(), false);
+  for (const id of ['lobby-sound', 'match-sound']) {
+    assert.equal(dom.byId(id).attributes.get('aria-pressed'), 'false');
+    assert.equal(dom.byId(id).attributes.get('aria-label'), 'Turn sound on');
+  }
+  const writes = () => dom.writes.filter(([key]) => key === 'flappy-chess-sound').length;
+  const initialized = writes();
+  for (let i = 0; i < 600; i++) dom.window.FlappySound.sync(false);
+  assert.equal(writes(), initialized);
+  dom.window.FlappySound.sync(true);
+  assert.equal(writes(), initialized + 1);
+  assert.equal(dom.byId('match-sound').attributes.get('aria-pressed'), 'true');
+  for (let i = 0; i < 600; i++) dom.window.FlappySound.sync(true);
+  assert.equal(writes(), initialized + 1);
+});

@@ -25,6 +25,7 @@ final class MobileControls {
                 case "S" -> Keys.S; case "DOWN" -> Keys.DOWN;
                 case "Q" -> Keys.Q; case "R" -> Keys.R; case "B" -> Keys.B; case "N" -> Keys.N;
                 case "X" -> Keys.X;
+                case "ESCAPE" -> Keys.ESCAPE; case "M" -> Keys.M;
                 default -> Keys.UNKNOWN;
             };
             if (key == Keys.UNKNOWN || Gdx.input.getInputProcessor() == null) return;
@@ -57,7 +58,7 @@ final class MobileControls {
                 game.getCarrier() == null ? "" : game.getCarrier().name(), game.getChess().hasPendingPromotion(),
                 game.getResult(), game.getReason(), ownSide, game.getSoloSettings() != null,
                 school != null, school != null && school.isComplete(), school == null ? "" : school.title(),
-                school == null ? "" : school.instruction());
+                school == null ? "" : school.touchInstruction());
     }
 
     private static String clock(GameSession game, Side side) {

@@ -64,6 +64,7 @@ async function inviteLobby(host = false, startProtocol = protocol) {
   });
   const network = window.FlappyNetwork;
   network.install((host, quickMatch) => starts.push({ host, quickMatch }), protocol);
+  if (host === 'idle') return { network, peers, timeouts, element, dataset };
   element('room').value = room;
   if (host) element('host').listeners.get('click')();
   else element('join-form').listeners.get('submit')({ preventDefault() {} });
@@ -144,4 +145,24 @@ for (const active of [false, true]) {
       assert.equal(opponent.closed, false);
     });
   }
+}
+
+test('invalid invite explains how to retry without opening a connection', async () => {
+  const { element, peers } = await inviteLobby('idle');
+  element('room').value = 'not-an-invite';
+  element('join-form').listeners.get('submit')({ preventDefault() {} });
+  assert.match(element('status').textContent, /Paste a Flappy Chess room link or room code/);
+  assert.equal(peers.length, 0);
+});
+
+for (const cancelled of [false, true]) {
+  test(`${cancelled ? 'cancelled' : 'fruitless'} search retains explanatory lobby feedback`, async () => {
+    const { network, timeouts, element } = await inviteLobby('idle');
+    await network.findMatch();
+    if (cancelled) network.cancelSearch();
+    else timeouts.find(task => task.delay === 60000).callback();
+    assert.equal(element('search-room').hidden, true);
+    assert.equal(element('matchmake').disabled, false);
+    assert.match(element('status').textContent, cancelled ? /Search cancelled/ : /No online opponent found/);
+  });
 }
