@@ -534,9 +534,6 @@
           };
           if (candidate.open) reject();
           else candidate.on('open', reject);
-          if (!compatible) {
-            fail(VERSION_MISMATCH_REASON);
-          }
           return;
         }
         connectTimeout = setTimeout(() => fail('Your friend could not finish connecting. Please create another room.'), 30000);
