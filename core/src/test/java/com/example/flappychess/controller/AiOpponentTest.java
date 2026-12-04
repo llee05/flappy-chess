@@ -72,6 +72,26 @@ class AiOpponentTest {
         }
     }
 
+    @Test void searchesFindKnightAgainstKnightMateForBothColors() {
+        for (Side side : Side.values()) for (ChessLevel level : ChessLevel.values()) {
+            if (level.fallbackDepth() == 0) continue;
+            Board board = new Board();
+            board.loadFromFen(side == Side.WHITE
+                    ? "k7/n1K5/8/3N4/8/8/8/8 w - - 0 1"
+                    : "8/8/8/8/3n4/8/N1k5/K7 b - - 0 1");
+            ChessSearch search = new ChessSearch(board.getFen(), level, new Random(1));
+            int calls = 0;
+            while (!search.isDone() && calls++ < 2000) search.step();
+            assertTrue(search.isDone(), side + " " + level);
+            assertTrue(search.nodes() <= level.fallbackNodes(), side + " " + level);
+            assertNotNull(search.choice());
+            assertEquals(side == Side.WHITE ? Square.D5 : Square.D4, search.choice().getFrom());
+            assertEquals(side == Side.WHITE ? Square.B6 : Square.B3, search.choice().getTo());
+            assertTrue(board.doMove(search.choice()));
+            assertTrue(board.isMated(), side + " " + level);
+        }
+    }
+
     @Test void aiPhysicallyPicksUpAndDeliversWhileBothLayoutsBelongToHuman() {
         for (ChessLevel level : ChessLevel.values()) {
             LocalMatch match = new LocalMatch(MatchSettings.UNTIMED,

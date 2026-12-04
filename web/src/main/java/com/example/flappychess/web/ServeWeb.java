@@ -11,9 +11,13 @@ public final class ServeWeb {
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]).toAbsolutePath().normalize();
         int port = Integer.parseInt(args[1]);
-        Map<String, String> types = Map.of(
-                "html", "text/html; charset=utf-8", "js", "text/javascript; charset=utf-8",
-                "css", "text/css; charset=utf-8", "wasm", "application/wasm", "png", "image/png");
+        Map<String, String> types = Map.ofEntries(
+                Map.entry("html", "text/html; charset=utf-8"), Map.entry("js", "text/javascript; charset=utf-8"),
+                Map.entry("css", "text/css; charset=utf-8"), Map.entry("wasm", "application/wasm"),
+                Map.entry("png", "image/png"), Map.entry("svg", "image/svg+xml"),
+                Map.entry("woff2", "font/woff2"), Map.entry("webp", "image/webp"), Map.entry("avif", "image/avif"),
+                Map.entry("wav", "audio/wav"), Map.entry("mp3", "audio/mpeg"),
+                Map.entry("ogg", "audio/ogg"), Map.entry("m4a", "audio/mp4"));
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.createContext("/", exchange -> {
             try (exchange) {
@@ -40,6 +44,6 @@ public final class ServeWeb {
         });
         Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(0)));
         server.start();
-        System.out.println("Flappy Chess: http://localhost:" + port + "/ (Ctrl+C to stop)");
+        System.out.println("Flappy Chess: http://localhost:" + server.getAddress().getPort() + "/ (Ctrl+C to stop)");
     }
 }

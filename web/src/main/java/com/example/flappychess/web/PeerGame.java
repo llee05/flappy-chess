@@ -33,7 +33,7 @@ final class PeerGame extends ApplicationAdapter {
             }
             @Override public boolean touchDown(int x, int y, int pointer, int button) {
                 Vector2 point = renderer.unproject(x, y);
-                if (match.getSession().getChess().hasPendingPromotion()) {
+                if (!match.getSession().isGameOver() && match.getSession().getChess().hasPendingPromotion()) {
                     int key = GameRenderer.promotionKeyAt(point);
                     if (key != Keys.UNKNOWN) {
                         match.keyDown(key);

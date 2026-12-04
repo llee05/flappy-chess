@@ -105,7 +105,7 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .mobile .mobile-only { display: block; }
 .mobile #canvas { pointer-events: none; }
 .mobile #mobile-hud { position: relative; flex: 0 0 auto; padding: 7px 10px; }
-.mobile #board-stage { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1; }
+.mobile #board-stage { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; aspect-ratio: 1; }
 .mobile button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .action-grid button {
   min-height: 44px; margin: 0; padding: 8px; border-top-width: 2px; font-size: 13px;
@@ -155,10 +155,10 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   .mobile .pad-buttons button { min-height: 44px; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
-  .mobile #game-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 38%); grid-template-rows: minmax(0, 1fr) auto; }
-  .mobile #board-stage { grid-column: 1; grid-row: 1 / 3; width: auto; aspect-ratio: auto; }
-  .mobile #mobile-hud { grid-column: 2; grid-row: 1; padding: 6px 10px 0; overflow: visible; }
-  .mobile #touch-controls { grid-column: 2; grid-row: 2; padding: 4px 10px 8px; }
+  .mobile #game-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 38%); grid-template-rows: auto minmax(0, 1fr); }
+  .mobile #board-stage { grid-column: 1; grid-row: 2; width: auto; aspect-ratio: auto; }
+  .mobile #mobile-hud { grid-column: 1; grid-row: 1; padding: 6px 10px; }
+  .mobile #touch-controls { grid-column: 2; grid-row: 1 / 3; padding: 4px 10px 8px; }
   .mobile-clocks { margin-top: 0; gap: 6px; }
   .clock { display: block; padding: 4px 6px; }
   .clock strong { display: block; font-size: 18px; }
@@ -377,7 +377,7 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 #welcome .level-choice small { min-width: 22px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
 #welcome .level-choice.current { border-color: #fff6d8; box-shadow: inset 0 0 0 2px #e6a84f, 0 3px 0 #60372f; }
 #welcome .level-back { justify-self: center; width: 45%; background: #355570; }
-#welcome #status.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+#welcome #status { margin: 12px 18px 0; color: #202538; font-size: 12px; line-height: 1.5; }
 .share-card {
   position: fixed;
   z-index: 6;
@@ -464,3 +464,8 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #welcome .mode-button, #welcome .lobby-secondary button { transition: none; }
 }
+
+.match-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.match-actions button { min-height: 44px; margin: 0; padding: 6px 14px; font-size: 12px; }
+#mobile-lesson { margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
+#mobile-lesson p { margin: 4px 0 0; }

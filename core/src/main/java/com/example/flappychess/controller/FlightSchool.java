@@ -90,6 +90,18 @@ public final class FlightSchool extends InputAdapter {
         };
     }
 
+    public String touchInstruction() {
+        return switch (stage) {
+            case WHITE_FLY -> "Hold arrows to steer. Tap Flap to fly up to E2.";
+            case WHITE_PICKUP -> "Over E2, tap Pick / drop to pick up your pawn.";
+            case WHITE_DELIVER -> "Fly to E3 or E4. Tap Drop to deliver the pawn.";
+            case BLACK_FLY -> "Black flaps down! Hold arrows and tap Flap to reach D7.";
+            case BLACK_PICKUP -> "Over D7, tap Pick / drop to pick up your pawn.";
+            case BLACK_DELIVER -> "Fly to D6 or D5. Tap Drop to deliver the pawn.";
+            case COMPLETE -> "Both deliveries made. You are ready for a match!";
+        };
+    }
+
     public Square target() {
         return switch (stage) {
             case WHITE_FLY, WHITE_PICKUP -> Square.E2;

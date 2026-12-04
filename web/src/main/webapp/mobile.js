@@ -85,6 +85,7 @@
       const series = byId('series-summary').dataset;
       const review = history.review === 'true';
       const ended = history.ended === 'true';
+      const promotion = state.promotion && !ended;
       const single = state.solo || !!state.ownSide;
       const ownSide = state.ownSide || (state.solo
         ? (byId('solo-summary').dataset.side === 'WHITE' ? 'BLACK' : 'WHITE') : '');
@@ -101,18 +102,21 @@
       }
       pad('touch-first', ownSide || firstSide, single ? 'You' : 'Player 1', state.carrier);
       pad('touch-second', secondSide, 'Player 2', state.carrier);
-      const blocked = ended || review || state.promotion || state.complete;
+      byId('mobile-lesson').hidden = !state.tutorial || state.complete;
+      text('mobile-lesson-title', state.title || '');
+      text('mobile-lesson-instruction', state.instruction || '');
+      const blocked = ended || review || promotion || state.complete;
       byId('touch-first').hidden = blocked;
       byId('touch-second').hidden = blocked || single;
       for (const button of document.querySelectorAll('[data-hold]')) button.disabled = blocked;
-      const dialog = state.promotion || state.complete || ended && !review;
+      const dialog = promotion || state.complete || ended && !review;
       byId('mobile-dialog').hidden = !dialog;
-      byId('mobile-promotion').hidden = !state.promotion || single && ownSide !== state.turn;
+      byId('mobile-promotion').hidden = !promotion || single && ownSide !== state.turn;
       byId('mobile-result').hidden = !ended || review || state.complete;
       byId('mobile-complete').hidden = !state.complete;
-      text('mobile-dialog-title', state.promotion ? 'Choose promotion'
+      text('mobile-dialog-title', promotion ? 'Choose promotion'
         : state.complete ? 'Ready to play!' : state.result || '');
-      text('mobile-dialog-note', state.promotion ? single && ownSide !== state.turn ? 'Your opponent is choosing a piece.' : 'Your clock is running. Choose your new piece.'
+      text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? 'Your opponent is choosing a piece.' : 'Your clock is running. Choose your new piece.'
           : state.complete ? 'Both deliveries made. Start a match or practice again.'
             : `${state.reason || ''}${state.ownSide ? ' Both players must choose the same rematch option. ' + byId('network-status').textContent : ''}`);
     }

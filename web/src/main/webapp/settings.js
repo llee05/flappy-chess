@@ -42,15 +42,20 @@
   window.FlappySettings = { read, solo };
 
   const soundButton = document.getElementById('lobby-sound');
+  const soundButtons = [soundButton, document.getElementById('match-sound')];
   let sound = true;
   try {
     const saved = localStorage.getItem('flappy-chess-sound');
     if (saved !== null) sound = saved !== 'false';
   } catch { /* Preferences are optional. */ }
+  let paintedSound;
   const syncSound = enabled => {
-    sound = enabled;
-    soundButton.setAttribute('aria-pressed', String(enabled));
-    soundButton.setAttribute('aria-label', enabled ? 'Mute sound' : 'Turn sound on');
+    if (paintedSound === enabled) return;
+    paintedSound = sound = enabled;
+    for (const soundButton of soundButtons) {
+      soundButton.setAttribute('aria-pressed', String(enabled));
+      soundButton.setAttribute('aria-label', enabled ? 'Mute sound' : 'Turn sound on');
+    }
     try { localStorage.setItem('flappy-chess-sound', String(enabled)); } catch { /* Optional storage. */ }
   };
   syncSound(sound);
