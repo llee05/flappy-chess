@@ -291,4 +291,53 @@ class ChessGameModelTest {
         assertTrue(model.hasSufficientMatingMaterial(Side.WHITE));
         assertFalse(model.hasSufficientMatingMaterial(Side.BLACK));
     }
+    @Test
+    void automaticMaterialDrawsUseTheSamePossibleMatePolicyAsTimeouts() {
+        // FIDE 6.9 / Lichess: possible mate, including cooperation, rather than forced mate.
+        record Fixture(String fen, boolean whiteCanMate, boolean blackCanMate) {}
+        for (Fixture fixture : java.util.List.of(
+                new Fixture("7k/8/8/8/8/8/8/4K3 w - - 0 1", false, false),
+                new Fixture("7k/8/8/8/8/8/5N2/4K3 w - - 0 1", false, false),
+                new Fixture("7k/7n/8/8/8/8/5N2/4K3 w - - 0 1", true, true),
+                new Fixture("k7/n1K5/8/3N4/8/8/8/8 w - - 0 1", true, true),
+                new Fixture("7k/8/8/8/8/8/4NN2/4K3 w - - 0 1", true, false),
+                new Fixture("5b1k/8/8/8/8/8/8/2B1K3 w - - 0 1", false, false),
+                new Fixture("4b2k/8/8/8/8/8/8/2B1K3 w - - 0 1", true, true),
+                new Fixture("7k/8/8/8/8/4B3/8/2B1K3 w - - 0 1", false, false))) {
+            ChessGameModel model = new ChessGameModel();
+            model.restorePosition(fixture.fen());
+            assertEquals(fixture.whiteCanMate(), model.hasSufficientMatingMaterial(Side.WHITE), fixture.fen());
+            assertEquals(fixture.blackCanMate(), model.hasSufficientMatingMaterial(Side.BLACK), fixture.fen());
+            assertEquals(fixture.whiteCanMate() || fixture.blackCanMate()
+                    ? ChessGameModel.GameStatus.ACTIVE : ChessGameModel.GameStatus.DRAW,
+                    model.getGameStatus(), fixture.fen());
+        }
+    }
+
+    @Test
+    void knightAgainstKnightCanActuallyDeliverMate() {
+        ChessGameModel model = new ChessGameModel();
+        model.restorePosition("k7/n1K5/8/3N4/8/8/8/8 w - - 0 1");
+        assertEquals(ChessGameModel.GameStatus.ACTIVE, model.getGameStatus());
+        assertTrue(model.tryMove(Square.D5, Square.B6));
+        assertEquals(ChessGameModel.GameStatus.CHECKMATE, model.getGameStatus());
+        assertEquals(Side.WHITE, model.getWinner());
+    }
+
+    @Test
+    void repetitionAndFiftyMoveDrawsStillApply() {
+        ChessGameModel model = new ChessGameModel();
+        for (int repetition = 0; repetition < 2; repetition++) {
+            assertTrue(model.tryMove(Square.G1, Square.F3));
+            assertTrue(model.tryMove(Square.G8, Square.F6));
+            assertTrue(model.tryMove(Square.F3, Square.G1));
+            assertTrue(model.tryMove(Square.F6, Square.G8));
+            assertEquals(repetition == 0 ? ChessGameModel.GameStatus.ACTIVE : ChessGameModel.GameStatus.DRAW,
+                    model.getGameStatus());
+        }
+        model.restorePosition("7k/8/8/8/8/8/4R3/4K3 w - - 99 60");
+        assertEquals(ChessGameModel.GameStatus.ACTIVE, model.getGameStatus());
+        assertTrue(model.tryMove(Square.E2, Square.D2));
+        assertEquals(ChessGameModel.GameStatus.DRAW, model.getGameStatus());
+    }
 }

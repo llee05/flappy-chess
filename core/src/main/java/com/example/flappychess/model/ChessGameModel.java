@@ -107,7 +107,10 @@ public class ChessGameModel {
             return GameStatus.STALEMATE;
         }
 
-        if (board.isDraw()) {
+        // Keep chesslib's repetition/counter rules, but use our shared possible-mate
+        // policy for material: for example, K+N vs K+N can still end in checkmate.
+        if (board.isRepetition() || board.getHalfMoveCounter() >= 100
+                || !hasSufficientMatingMaterial(Side.WHITE) && !hasSufficientMatingMaterial(Side.BLACK)) {
             return GameStatus.DRAW;
         }
 

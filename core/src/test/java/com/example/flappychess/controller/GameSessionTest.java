@@ -365,4 +365,23 @@ class GameSessionTest {
         assertEquals(298, game.getClock().getRemainingSeconds(Side.WHITE));
         assertEquals(GameSession.CARRY_HIT_STOP_STEPS - 1, game.getHitStopSteps());
     }
+    @Test void timeoutUsesPossibleMateInMinorPieceEndings() {
+        record Fixture(String fen, String result) {}
+        for (Fixture fixture : java.util.List.of(
+                new Fixture("7k/7n/8/8/8/8/5N2/4K3 w - - 0 1", "Black wins"),
+                new Fixture("k7/n1K5/8/3N4/8/8/8/8 w - - 0 1", "Black wins"),
+                new Fixture("7k/8/8/8/8/8/4NN2/4K3 b - - 0 1", "White wins"),
+                new Fixture("7k/8/8/8/8/8/4NN2/4K3 w - - 0 1", "Draw"),
+                new Fixture("5b1k/8/8/8/8/8/8/2B1K3 w - - 0 1", "Draw"),
+                new Fixture("4b2k/8/8/8/8/8/8/2B1K3 w - - 0 1", "Black wins"),
+                new Fixture("7k/8/8/8/8/8/8/4K3 w - - 0 1", "Draw"))) {
+            AtomicLong time = new AtomicLong();
+            ChessGameModel model = new ChessGameModel();
+            model.restorePosition(fixture.fen());
+            GameSession game = new GameSession(model, Duration.ofSeconds(1), time::get);
+            time.set(1_000_000_000L);
+            game.update(0);
+            assertEquals(fixture.result(), game.getResult(), fixture.fen());
+        }
+    }
 }
