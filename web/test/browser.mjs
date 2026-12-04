@@ -38,25 +38,7 @@ export async function withBrowser(run, { signaling = false } = {}) {
       signal.stdout.on('data', data => { signalPort = Number(String(data).trim()); });
       await until(() => signalPort > 0, 'starting local signaling (run npm ci --prefix web first)');
     }
-    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
-    server = createServer(async (request, response) => {
-      try {
-        const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-        if (path === '/favicon.ico') { response.writeHead(204).end(); return; }
-        assert(path.startsWith('/flappy-chess/'));
-        const relative = path.slice('/flappy-chess/'.length) || 'index.html';
-        const file = resolve(output, relative);
-        assert(file.startsWith(output + sep));
-        const body = signaling && relative === 'peer-config.js'
-          ? `window.FLAPPY_PEER_OPTIONS = ${JSON.stringify({ host: '127.0.0.1', port: signalPort,
-            path: '/peerjs', secure: false, config: { iceServers: [] } })};`
-          : await readFile(file);
-        response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
-      } catch (error) {
-        failures.push(`HTTP ${request.url}: ${error.message}`);
-        response.writeHead(404).end();
-      }
-    });
+    server = previewServer(output, { failures, signaling, signalPort });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
@@ -145,4 +127,29 @@ export async function withBrowser(run, { signaling = false } = {}) {
     await sleep(300);
     for (const profile of profiles) await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
+}
+
+// HTTP fixture is also exercised by the browser-free unit suite.
+export function previewServer(output, { failures = [], signaling = false, signalPort } = {}) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png',
+    '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp', '.avif': 'image/avif',
+    '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+  return createServer(async (request, response) => {
+    try {
+      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      if (path === '/favicon.ico') { response.writeHead(204).end(); return; }
+      assert(path.startsWith('/flappy-chess/'));
+      const relative = path.slice('/flappy-chess/'.length) || 'index.html';
+      const file = resolve(output, relative);
+      assert(file.startsWith(output + sep));
+      const body = signaling && relative === 'peer-config.js'
+        ? `window.FLAPPY_PEER_OPTIONS = ${JSON.stringify({ host: '127.0.0.1', port: signalPort,
+          path: '/peerjs', secure: false, config: { iceServers: [] } })};`
+        : await readFile(file);
+      response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
+    } catch (error) {
+      failures.push(`HTTP ${request.url}: ${error.message}`);
+      response.writeHead(404).end();
+    }
+  });
 }

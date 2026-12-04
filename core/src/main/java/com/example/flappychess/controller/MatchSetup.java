@@ -9,6 +9,8 @@ import java.util.List;
 public final class MatchSetup {
     public static final List<Integer> MINUTES = List.of(0, 1, 5, 10, 15, 30, 60);
     public static final List<Integer> INCREMENTS = List.of(0, 2, 5, 10, 15, 30, 60);
+    public enum Option { OPPONENT, COLOR, TIME, INCREMENT, CHESS, FLIGHT, START }
+    private Option focus = Option.OPPONENT;
     private int timeIndex, incrementIndex;
     private boolean computer;
     private SoloSettings solo = SoloSettings.DEFAULT;
@@ -23,6 +25,29 @@ public final class MatchSetup {
         computer = solo != null;
         if (solo != null) this.solo = solo;
     }
+    public Option focus() { return focus; }
+    public void focus(Option option) { focus = option; }
+    public void focusNext(int direction) {
+        focus = Option.values()[Math.floorMod(focus.ordinal() + direction, Option.values().length)];
+    }
+    public void changeFocused(int direction) {
+        switch (focus) {
+            case OPPONENT -> toggleOpponent();
+            case COLOR -> changeColor();
+            case TIME -> changeTime(direction);
+            case INCREMENT -> changeIncrement(direction);
+            case CHESS -> {
+                var levels = SoloSettings.ChessLevel.values();
+                solo = new SoloSettings(solo.humanSide(), levels[Math.floorMod(solo.chess().ordinal() + direction, levels.length)], solo.flight());
+            }
+            case FLIGHT -> {
+                var levels = SoloSettings.Level.values();
+                solo = new SoloSettings(solo.humanSide(), solo.chess(), levels[Math.floorMod(solo.flight().ordinal() + direction, levels.length)]);
+            }
+            case START -> { }
+        }
+    }
+
     public void toggleOpponent() { computer = !computer; }
     public void changeChess() { solo = new SoloSettings(solo.humanSide(), solo.chess().next(), solo.flight()); }
     public void changeFlight() { solo = new SoloSettings(solo.humanSide(), solo.chess(), solo.flight().next()); }

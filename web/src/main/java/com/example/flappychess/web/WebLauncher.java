@@ -120,7 +120,7 @@ public final class WebLauncher {
         setupSummary(setup == null ? "" : setup.settings().label(), setup == null ? "" :
                 "New match setup: " + setup.settings().label() + ". Opponent " + setup.opponentLabel()
                         + ", solo color " + setup.colorLabel() + ", chess " + setup.chessLabel() + ", flying " + setup.flightLabel()
-                        + ". C changes opponent; W changes solo color; E changes chess; F changes flying. Left and Right change time; Up and Down change bonus; Enter starts a new match. Existing match clocks keep running.");
+                        + ". Up/Down or Tab selects an option; Left/Right or Space changes it; Enter starts a new match.");
     }
 
     @JSBody(params = {"label", "text"}, script = "document.body.dataset.setup = label; const summary = document.getElementById('setup-summary'); if (summary.textContent !== text) summary.textContent = text;")
@@ -165,7 +165,7 @@ public final class WebLauncher {
                 review.isActive() ? review.getView().getBoard().getFen() : game.getBoardView().getBoard().getFen());
     }
 
-    @JSBody(params = {"ended", "review", "ply", "count", "whiteCaptures", "blackCaptures", "last", "notation", "fen"}, script = "const summary = document.getElementById('history-summary'); summary.dataset.ended = String(ended); summary.dataset.review = String(review); summary.dataset.ply = String(ply); summary.dataset.moves = String(count); summary.dataset.whiteCaptured = String(whiteCaptures); summary.dataset.blackCaptured = String(blackCaptures); summary.dataset.last = last; summary.dataset.notation = notation; summary.dataset.fen = fen; const text = review ? 'Reviewing position ' + ply + ' of ' + count + '. White captured ' + whiteCaptures + ' pieces; Black captured ' + blackCaptures + '. Left and Right step through moves; Home and End jump; V returns to the result; P exports PGN.' : ended ? 'Game finished. V reviews the moves, P exports PGN, R plays again.' : ''; if (summary.textContent !== text) summary.textContent = text;")
+    @JSBody(params = {"ended", "review", "ply", "count", "whiteCaptures", "blackCaptures", "last", "notation", "fen"}, script = "const summary = document.getElementById('history-summary'); summary.dataset.ended = String(ended); summary.dataset.review = String(review); summary.dataset.ply = String(ply); summary.dataset.moves = String(count); summary.dataset.whiteCaptured = String(whiteCaptures); summary.dataset.blackCaptured = String(blackCaptures); summary.dataset.last = last; summary.dataset.notation = notation; summary.dataset.fen = fen; const text = review ? 'Reviewing position ' + ply + ' of ' + count + '. White captured ' + whiteCaptures + ' pieces; Black captured ' + blackCaptures + '. Left and Right step through moves; Home and End jump; ' : ended ? 'Game finished. R plays again; X swaps colors. Escape or Lobby leaves the match.' : ''; if (summary.textContent !== text) summary.textContent = text;")
     private static native void historySummary(boolean ended, boolean review, int ply, int count, int whiteCaptures, int blackCaptures, String last, String notation, String fen);
 
     private static void launch(ApplicationAdapter game) {

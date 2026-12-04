@@ -10,6 +10,7 @@ import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.ChessEngine;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
+import com.example.flappychess.controller.MatchSetupInput;
 import com.example.flappychess.controller.LocalMatch;
 import com.example.flappychess.controller.PostgameReview;
 import com.example.flappychess.model.MatchSettings;
@@ -30,6 +31,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private SoloSettings solo;
     private ChessEngine chessEngine;
     private MatchSetup setup;
+    private final MatchSetupInput setupInput = new MatchSetupInput(() -> setup, this::startConfiguredMatch);
     private boolean waitingToStart;
     private final Function<String, String> pgnExporter;
 
@@ -96,7 +98,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
             @Override public boolean keyDown(int key) {
                 if (key == Keys.ESCAPE) { exitAction.run(); return true; }
                 if (key == Keys.M) { renderer.toggleSound(); return true; }
-                if (setup != null) return true;
+                if (setupInput.keyDown(key)) return true;
                 if (school != null && school.isComplete()) {
                     if (key == Keys.ENTER) restart(false);
                     else if (key == Keys.R) restart(true);
@@ -105,20 +107,21 @@ public final class FlappyChessGame extends ApplicationAdapter {
                 if ((key == Keys.R || key == Keys.X) && session.isGameOver()) { rematch(key == Keys.X); return true; }
                 return false;
             }
+            @Override public boolean keyUp(int key) { return setupInput.keyUp(key); }
             @Override public boolean touchDown(int x, int y, int pointer, int button) {
                 Vector2 point = renderer.unproject(x, y);
                 if (setup != null) {
                     if (point.y >= 500 && point.y <= 544) {
-                        if (point.x >= 580 && point.x < 800) setup.toggleOpponent();
-                        if (point.x >= 800 && point.x <= 1020) setup.changeColor();
+                        if (point.x >= 580 && point.x < 800) { setup.focus(MatchSetup.Option.OPPONENT); setup.toggleOpponent(); }
+                        if (point.x >= 800 && point.x <= 1020) { setup.focus(MatchSetup.Option.COLOR); setup.changeColor(); }
                     }
                     if (point.y >= 196 && point.y <= 236) {
-                        if (point.x >= 580 && point.x < 800) setup.changeChess();
-                        if (point.x >= 800 && point.x <= 1020) setup.changeFlight();
+                        if (point.x >= 580 && point.x < 800) { setup.focus(MatchSetup.Option.CHESS); setup.changeChess(); }
+                        if (point.x >= 800 && point.x <= 1020) { setup.focus(MatchSetup.Option.FLIGHT); setup.changeFlight(); }
                     }
                     if (point.x >= 580 && point.x <= 1020) {
-                        if (point.y >= 430 && point.y <= 480) setup.changeTime(1);
-                        if (point.y >= 354 && point.y <= 404) setup.changeIncrement(1);
+                        if (point.y >= 430 && point.y <= 480) { setup.focus(MatchSetup.Option.TIME); setup.changeTime(1); }
+                        if (point.y >= 354 && point.y <= 404) { setup.focus(MatchSetup.Option.INCREMENT); setup.changeIncrement(1); }
                     }
                     if (point.x >= 650 && point.x <= 950 && point.y >= 260 && point.y <= 320) startConfiguredMatch();
                     return true;

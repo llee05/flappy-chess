@@ -106,16 +106,16 @@ coordinates; clocks, setup, promotion, review, and rematches use native HTML con
   switching sides; do not derive clock time from the capped physics delta.
 - Game over freezes play. R or the Play again button starts a new session;
   Escape exits. White uses A/D, Space, E; black uses Left/Right, Up, Enter.
-- Flight School is untimed and available through the browser lobby or T in local
-  play. Enter starts a normal match after completion; R repeats the lesson.
+- Flight School is untimed and available through the browser lobby. Enter starts a
+  normal match after completion; R repeats the lesson.
   M or the Sound control toggles device-local audio without changing game state.
-- Desktop play begins with match setup; S opens setup for a new local match.
-  Existing clocks keep running while setup is open. Online settings come from
-  the host and survive rematches; untimed replicas must not tick their clocks.
+- Desktop play begins with match setup; Up/Down or Tab selects options, Left/Right
+  changes them, and Enter starts. Setup cannot be reopened during play; S is Dash.
+  Online settings come from the host and survive rematches; untimed replicas must not tick their clocks.
 - Completed moves retain origin, destination, promotion, and the actual captured
   piece, including en passant. Last-move highlights persist through the next turn.
-  V opens postgame review; arrows and Home/End navigate without mutating the
-  session, clocks, or result. P exports PGN; browser download interop stays in web.
+  Postgame review and PGN export are recorded capabilities without exposed UI
+  shortcuts; browser download interop stays in web.
 - Series scores belong to players (one point for a win, half for a draw).
   R keeps colors; X swaps them. Local layouts follow player identities.
 - Solo: either layout controls the human, including after color swaps. AI

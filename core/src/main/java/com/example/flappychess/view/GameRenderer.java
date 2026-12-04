@@ -626,10 +626,20 @@ public final class GameRenderer implements Disposable {
         stepped(650, 260, 300, 60, MINT, INK);
         stepped(580, 196, 216, 40, CARD, EDGE);
         stepped(804, 196, 216, 40, CARD, EDGE);
+        float[] focus = switch (setup.focus()) {
+            case OPPONENT -> new float[] {580, 500, 216, 44};
+            case COLOR -> new float[] {804, 500, 216, 44};
+            case TIME -> new float[] {580, 430, 440, 50};
+            case INCREMENT -> new float[] {580, 354, 440, 50};
+            case CHESS -> new float[] {580, 196, 216, 40};
+            case FLIGHT -> new float[] {804, 196, 216, 40};
+            case START -> new float[] {650, 260, 300, 60};
+        };
+        outline(focus[0] - 4, focus[1] - 4, focus[2] + 8, focus[3] + 8, 3, GOLD_BRIGHT);
         shapes.end();
         batch.begin();
         centered("NEW MATCH", 800, 622, 4, CREAM);
-        centered("CHOOSE THE MATCH OPTIONS", 800, 570, 2, MUTED);
+        centered("UP/DOWN SELECT - LEFT/RIGHT CHANGE", 800, 570, 2, MUTED);
         centered(setup.opponentLabel(), 688, 530, 2, GOLD);
         centered(setup.colorLabel(), 912, 530, 2, BLUE);
         centered(setup.timeLabel(), 800, 464, 2, GOLD);
@@ -639,7 +649,7 @@ public final class GameRenderer implements Disposable {
         centered("START", 800, 298, 2, INK);
         centered("CHESS " + setup.chessLabel(), 688, 224, setup.chessLabel().length() > 7 ? 1 : 2, CREAM);
         centered("FLIGHT " + setup.flightLabel(), 912, 224, 2, CREAM);
-        centered("CLICK A CHOICE TO CHANGE IT", 800, 184, 2, MUTED);
+        centered("ENTER STARTS - TAB SELECTS", 800, 184, 2, MUTED);
         batch.end();
     }
 

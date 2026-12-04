@@ -6,7 +6,8 @@ A desktop and browser libGDX chess game controlled by two flying birds.
 
 ## Run and develop
 
-Building requires a Java 17 JDK. Running the desktop version also requires a
+Building requires a Java 17 JDK and Node.js 22+ for the browser-free unit tests.
+Running the desktop version also requires a
 graphical desktop and OpenGL support. Java 17 and the Linux graphics libraries
 were already installed on the development machine.
 The checked-in Gradle wrapper downloads Gradle and all Java/native dependencies;
@@ -57,7 +58,8 @@ multiple fingers at once. Tap **Dash** for a short horizontal burst. White flaps
 one pad for your bird, including when colors swap. Local games and Flight School
 show a pad for each player.
 
-The in-match HUD shows only the two clocks. Promotion and result choices still
+The in-match HUD shows the two clocks, Lobby and Sound controls, and the current
+Flight School instruction. Promotion and result choices still
 use temporary touch dialogs. Clocks keep running while the page is unfocused.
 Interrupted touches, screen rotation, and focus loss release held controls; they
 do not pause clocks.
@@ -134,7 +136,8 @@ CHROME_BIN=google-chrome ./gradlew :web:browserTest
 ```
 
 `./gradlew :web:networkTest` runs the lobby and online readiness unit checks
-using Node.js alone, without Chromium or a signaling server. CI runs these too.
+using Node.js, without Chromium or a signaling server. They also run in the normal
+`check` and `build` tasks; HTTP header checks use the Java 17 JDK.
 
 The local-play smoke check uses Chromium's DevTools protocol without npm
 dependencies. It loads the game under `/flappy-chess/`, exercises pickup/drop,
@@ -148,7 +151,7 @@ random matchmaking (pairing two players while a third continues searching, plus
 cancelling a search), exercises moves from both players, rejects a
 third player from an active invite room, and verifies disconnect and missing-room feedback. It does not
 contact public signaling or TURN services. Screenshots are saved under
-`web/build/reports/browser/`. Regular `build` runs all JVM tests and compiles the
+`web/build/reports/browser/`. Regular `build` runs all JVM and Node unit tests and compiles the
 browser distribution; browser checks are separate tasks and both run in CI.
 
 ### Connection services
@@ -219,8 +222,9 @@ The online room creator chooses the time control for both players, while random
 matchmaking uses the five-minute default, and rematches
 keep the match's time control. The browser remembers your last choice. Flight School stays untimed.
 
-The desktop opens a **New match** setup screen. Click each choice to cycle it,
-then click **Start**. Match setup cannot be reopened from the timers-only
+The desktop opens a **New match** setup screen. Use **Up/Down** or **Tab** to
+select an option, **Left/Right** or **Space** to change it, and **Enter** to start.
+The highlighted choice shows keyboard focus. You can also click choices and **Start**. Match setup cannot be reopened from the timers-only
 in-match screen.
 
 For solo play in the browser, choose **VS AI**, then pick a chess level; the game
@@ -255,9 +259,9 @@ Pickups and deliveries have small pixel bursts and a brief piece animation;
 captures get a larger gold burst. Invalid drops flash the destination, with legal
 targets left visible. Quiet sound
 effects accompany flaps, pickups, deliveries, captures, midair bumps, invalid actions, check,
-and the first 30-second warning for each player. The in-match sound, setup, help,
-review, and export shortcuts are disabled; Escape is the only menu-return
-shortcut. Board feedback remains visible.
+and the first 30-second warning for each player. **M** toggles sound. **Escape** returns to the browser lobby or exits on desktop;
+touch players can use **Lobby** and **Sound** in the match header. Setup, help,
+review, and export shortcuts are unavailable during play. Board feedback remains visible.
 
 The previous move's origin and destination stay highlighted on the board. Move,
 capture, and PGN data are still recorded by the game, but the timers-only HUD

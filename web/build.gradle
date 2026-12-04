@@ -35,6 +35,8 @@ tasks.register('networkTest', Exec) {
     commandLine(['node', '--test'] + fileTree('test') { include '*.test.mjs' }.files.sort().collect { it.absolutePath })
 }
 
+tasks.named('check') { dependsOn 'networkTest' }
+
 tasks.register('run', JavaExec) {
     group = 'application'
     description = 'Build and serve the browser game at http://localhost:8080.'
