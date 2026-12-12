@@ -158,9 +158,9 @@ public final class FlightSchool extends InputAdapter {
     private void advanceDrill() {
         if (isFinished()) return;
         if (session.getLastBump() != null) {
-            bumped = true;
+            bumped |= session.getLastBump().dropped();
             if (drill == Drill.DEFEND) { fail("reason.bump"); return; }
-            if (drill == Drill.RECOVERY) stage = Stage.RECOVER;
+            if (drill == Drill.RECOVERY && bumped) stage = Stage.RECOVER;
         }
         if (drill == Drill.DASH) {
             if (square(bird()) == destination()) {

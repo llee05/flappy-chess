@@ -128,6 +128,33 @@ class FlightDrillsTest {
     }
 
     @ParameterizedTest @EnumSource(Side.class)
+    void emptyBumpAfterCancellingCargoCannotCountAsRecovery(Side side) {
+        FlightSchool school = school(RECOVERY, side);
+        GameSession game = school.getSession();
+        String instruction = school.instruction();
+        String touchInstruction = school.touchInstruction();
+        press(school, Keys.E);
+        assertNull(game.getCarrier());
+        steps(school, 2);
+        assertNotNull(game.getLastBump());
+        assertFalse(game.getLastBump().dropped());
+        assertFalse(bird(school).isStunned());
+        assertEquals(TAKE_BUMP, school.getStage());
+        assertEquals(instruction, school.instruction());
+        assertEquals(touchInstruction, school.touchInstruction());
+        fly(school, side == Side.WHITE ? Square.D2 : Square.D7);
+        press(school, Keys.E);
+        assertEquals(side, game.getCarrier());
+        deliver(school, side == Side.WHITE ? Square.D3 : Square.D6);
+        assertFalse(game.getLastBump().dropped());
+        assertEquals(1, game.getHistory().size());
+        assertEquals(FAILED, school.getStage());
+        assertFrozen(school);
+        assertFreshRetry(school, TAKE_BUMP);
+        assertEquals(side, school.getSession().getCarrier());
+    }
+
+    @ParameterizedTest @EnumSource(Side.class)
     void defendFailsOnRamButCanEvadeAndDeliverAfterItPasses(Side side) {
         FlightSchool school = school(DEFEND, side);
         steps(school, 60);
