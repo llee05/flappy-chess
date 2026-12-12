@@ -1,5 +1,6 @@
 package com.example.flappychess.lwjgl3;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
@@ -8,7 +9,9 @@ import java.util.Arrays;
 
 public final class Lwjgl3Launcher {
     public static void main(String[] args) {
-        FlappyChessGame game = new FlappyChessGame(Arrays.asList(args).contains("--smoke-test"));
+        boolean smoke = Arrays.asList(args).contains("--smoke-test");
+        FlappyChessGame game = Arrays.asList(args).contains("--flight-school")
+                ? new FlappyChessGame(smoke, () -> Gdx.app.exit(), true) : new FlappyChessGame(smoke);
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Flappy Chess");
         config.setWindowedMode(1200, 800);

@@ -47,8 +47,8 @@ Java packages are under `com.example.flappychess` in `core/src/main/java`:
   an independent board, and physical delivery through normal input, stepped at
   the session's fixed physics rate. `model/SoloSettings` separates eight chess
   levels from three flight reaction speeds; physics stays identical.
-- `controller/FlightSchool`: untimed, six-step pawn-delivery lesson using the
-  regular session's input and physics, with both gravity directions.
+- `controller/FlightSchool`: untimed pawn-delivery lesson and four replayable skill
+  drills using the regular session's input and physics, with both gravity directions.
 - `controller/GameFeedback`: bounded, numbered presentation events for local
   and online play; graphics and audio remain in the view layer.
 - `controller/GameRecord` and `PostgameReview`: exact moves, captured pieces,
@@ -107,7 +107,7 @@ coordinates; clocks, setup, promotion, and rematches use native HTML controls.
 - Game over freezes play. R or the Play again button starts a new session;
   Escape exits. White uses A/D, Space, E; black uses Left/Right, Up, Enter.
 - Flight School is untimed and available through the browser lobby. Enter starts a
-  normal match after completion; R repeats the lesson.
+  normal match after completion; R retries, Tab chooses a drill, and F flips drill gravity.
   M or the Sound control toggles device-local audio without changing game state.
 - Desktop play begins with match setup; Up/Down or Tab selects options, Left/Right
   changes them, and Enter starts. Setup cannot be reopened during play; S is Dash.

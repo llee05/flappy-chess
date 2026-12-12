@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /** Game rules and input can be tested without starting OpenGL. */
@@ -104,11 +105,17 @@ public final class GameSession extends InputAdapter {
     }
 
     void update(float delta, Runnable beforeStep) {
+        update(delta, beforeStep, null);
+    }
+
+    /** A drill can stop exactly at a physics boundary once its outcome is decided. */
+    void update(float delta, Runnable beforeStep, BooleanSupplier keepStepping) {
         tickClock();
         if (isGameOver()) return;
         // Bound catch-up after a suspended window; the chess clock still uses real time.
         accumulator += Math.max(0, Math.min(delta, 0.25f));
         while (accumulator + 1e-9 >= STEP) {
+            if (keepStepping != null && !keepStepping.getAsBoolean()) { accumulator = 0; return; }
             if (hitStopSteps > 0) {
                 simulationSteps++;
                 hitStopSteps--;

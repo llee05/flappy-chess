@@ -91,7 +91,7 @@
         ? (byId('solo-summary').dataset.side === 'WHITE' ? 'BLACK' : 'WHITE') : '');
       const firstSide = state.tutorial || series.firstWhite !== 'false' ? 'WHITE' : 'BLACK';
       const secondSide = firstSide === 'WHITE' ? 'BLACK' : 'WHITE';
-      const nextControlState = [single, ownSide, firstSide, state.promotion, state.complete, ended, review, series.round].join();
+      const nextControlState = [single, ownSide, firstSide, state.promotion, state.complete, state.finished, ended, review, series.round].join();
       if (controlState !== nextControlState) { release(); controlState = nextControlState; }
       text('white-time', state.white);
       text('black-time', state.black);
@@ -102,22 +102,31 @@
       }
       pad('touch-first', ownSide || firstSide, single ? 'You' : 'Player 1', state.carrier);
       pad('touch-second', secondSide, 'Player 2', state.carrier);
-      byId('mobile-lesson').hidden = !state.tutorial || state.complete;
+      byId('mobile-school-actions').hidden = !state.tutorial;
+      text('school-next', state.next || '');
+      text('school-retry', state.retry || '');
+      if (state.tutorial) {
+        const repeat = byId('mobile-complete').querySelector('[data-key="R"]');
+        if (repeat && repeat.textContent !== state.retry) repeat.textContent = state.retry;
+      }
+      text('school-flip', state.flip || '');
+      byId('school-flip').hidden = !state.flip;
+      byId('mobile-lesson').hidden = !state.tutorial || state.finished || state.complete;
       text('mobile-lesson-title', state.title || '');
       text('mobile-lesson-instruction', state.instruction || '');
-      const blocked = ended || review || promotion || state.complete;
+      const blocked = ended || review || promotion || state.finished || state.complete;
       byId('touch-first').hidden = blocked;
       byId('touch-second').hidden = blocked || single;
       for (const button of document.querySelectorAll('[data-hold]')) button.disabled = blocked;
-      const dialog = promotion || state.complete || ended && !review;
+      const dialog = promotion || state.finished || state.complete || ended && !review;
       byId('mobile-dialog').hidden = !dialog;
       byId('mobile-promotion').hidden = !promotion || single && ownSide !== state.turn;
       byId('mobile-result').hidden = !ended || review || state.complete;
       byId('mobile-complete').hidden = !state.complete;
       text('mobile-dialog-title', promotion ? 'Choose promotion'
-        : state.complete ? 'Ready to play!' : state.result || '');
+        : state.tutorial && (state.finished || state.complete) ? state.title : state.result || '');
       text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? 'Your opponent is choosing a piece.' : 'Your clock is running. Choose your new piece.'
-          : state.complete ? 'Both deliveries made. Start a match or practice again.'
+          : state.tutorial && (state.finished || state.complete) ? state.instruction
             : `${state.reason || ''}${state.ownSide ? ' Both players must choose the same rematch option. ' + byId('network-status').textContent : ''}`);
     }
   };
