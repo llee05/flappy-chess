@@ -109,7 +109,7 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('solo-summary').dataset.chess"), 'SPARROW', 'Touch picks the solo level');
   await screenshot('mobile-solo-black');
   await touch.tap('#match-lobby');
-  await until(async () => { await frame(); return evaluate("!document.body?.dataset.game"); }, 'leaving solo with touch Lobby');
+  await until(async () => { await frame(); return evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"); }, 'leaving solo with touch Lobby');
   await checkTouchLesson(browser);
   console.log('Mobile checks passed: responsive layouts, multi-touch, single flaps, cancellation, focus, delivery, swaps, touch Lobby/Sound, the touch level picker, and solo ownership.');
 }
@@ -204,7 +204,7 @@ async function checkTouchLesson(browser) {
   await touch.tap('#mobile-complete [data-key="ENTER"]');
   await until(() => evaluate("document.body.dataset.mode === 'local'"), 'starting a match after the touch lesson');
   await touch.tap('#match-lobby');
-  await until(() => evaluate("!document.body?.dataset.game"), 'leaving lesson match with touch Lobby');
+  await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving lesson match with touch Lobby');
 
   await evaluate("document.getElementById('tutorial').click()");
   await stage('WHITE_FLY');
@@ -234,5 +234,5 @@ async function checkTouchLesson(browser) {
   await until(() => evaluate("document.getElementById('school-scoring').textContent === 'Start scored run'"), 'restoring untimed touch practice');
   await screenshot('mobile-scored-course');
   await touch.tap('#match-lobby');
-  await until(() => evaluate("!document.body?.dataset.game"), 'leaving scored touch drills');
+  await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving scored touch drills');
 }

@@ -139,7 +139,7 @@ await withBrowser(async browser => {
   await press('KeyT', 't', 84);
   await until(() => evaluate("document.getElementById('flight-run-summary').textContent.includes('PRACTICE')"), 'returning to untimed course practice');
   await press('Escape', 'Escape', 27);
-  await until(() => evaluate("!document.body?.dataset.game"), 'leaving the course');
+  await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving the course');
   await evaluate("document.getElementById('match-minutes').value = '0'; document.getElementById('match-minutes').dispatchEvent(new Event('change'))");
   assert.equal(await evaluate("document.getElementById('match-increment').disabled"), true);
   await evaluate("document.getElementById('play').click()");
