@@ -12,15 +12,20 @@ import com.github.bhlangonijr.chesslib.Square;
 import java.time.Duration;
 import java.util.function.LongSupplier;
 
-/** Untimed lessons and replayable drills driven by normal match input and physics. */
+/** Lessons and optionally scored drills driven by normal match input and physics. */
 public final class FlightSchool extends InputAdapter {
-    public enum Drill { DELIVERIES, DASH, WEIGHT, RECOVERY, DEFEND }
+    public enum Drill { DELIVERIES, DASH, WEIGHT, RECOVERY, DEFEND, COURSE }
     public enum Stage {
         WHITE_FLY, WHITE_PICKUP, WHITE_DELIVER, BLACK_FLY, BLACK_PICKUP, BLACK_DELIVER,
         DASH, HEAVY_ROOK, HEAVY_QUEEN, TAKE_BUMP, RECOVER, EVADE, DELIVER, COMPLETE, FAILED
     }
 
+    private static final Drill[] COURSE = {Drill.DASH, Drill.WEIGHT, Drill.RECOVERY, Drill.DEFEND};
     private final LongSupplier time;
+    private final FlightBests bests;
+    private FlightRun run;
+    private boolean scored, newBest;
+    private int courseLeg, eventSequence;
     private final FlightSchoolContent content = new FlightSchoolContent();
     private GameSession session;
     private Drill drill = Drill.DELIVERIES;
@@ -32,28 +37,45 @@ public final class FlightSchool extends InputAdapter {
     private String failure;
 
     public FlightSchool() { this(System::nanoTime); }
-    FlightSchool(LongSupplier time) { this.time = time; retry(); }
+    FlightSchool(LongSupplier time) { this(time, FlightBests.local()); }
+    FlightSchool(LongSupplier time, FlightBests bests) {
+        this.time = time;
+        this.bests = bests;
+        retry();
+    }
+
+    private Drill exercise() { return drill == Drill.COURSE ? COURSE[courseLeg] : drill; }
+    public boolean canScore() { return drill != Drill.DELIVERIES; }
+    public boolean isScored() { return canScore() && scored; }
+    public void toggleScoring() {
+        if (canScore()) { scored = !scored; retry(); }
+    }
 
     public void select(Drill drill) { this.drill = drill; retry(); }
     public void next() { select(Drill.values()[(drill.ordinal() + 1) % Drill.values().length]); }
     public void flip() {
         if (drill != Drill.DELIVERIES) { side = side.flip(); retry(); }
     }
-    public void retry() { reset(false); }
+    public void retry() {
+        courseLeg = 0;
+        newBest = false;
+        run = isScored() ? new FlightRun(time) : null;
+        reset(false);
+    }
 
     private void reset(boolean queen) {
         if (session != null) session.releaseInput();
         ChessGameModel model = new ChessGameModel();
-        if (drill == Drill.DELIVERIES) {
+        if (exercise() == Drill.DELIVERIES) {
             model.getBoard().loadFromFen("4k3/3p4/8/8/8/8/4P3/4K3 w - - 0 1");
             stage = Stage.WHITE_FLY;
         } else {
-            String piece = drill == Drill.WEIGHT ? queen ? "Q" : "R" : "P";
+            String piece = exercise() == Drill.WEIGHT ? queen ? "Q" : "R" : "P";
             String row = "3" + (side == Side.WHITE ? piece : piece.toLowerCase(java.util.Locale.ROOT)) + "4";
             model.getBoard().loadFromFen(side == Side.WHITE
                     ? "7k/8/8/8/8/8/" + row + "/K7 w - - 0 1"
                     : "7k/" + row + "/8/8/8/8/8/K7 b - - 0 1");
-            stage = switch (drill) {
+            stage = switch (exercise()) {
                 case DASH -> Stage.DASH;
                 case WEIGHT -> queen ? Stage.HEAVY_QUEEN : Stage.HEAVY_ROOK;
                 case RECOVERY -> Stage.TAKE_BUMP;
@@ -62,23 +84,24 @@ public final class FlightSchool extends InputAdapter {
             };
         }
         session = new GameSession(model, Duration.ofMinutes(5), time, false);
+        eventSequence = 0;
         attackSteps = 0;
         bumped = false;
         dashOnStep = false;
         retreating = false;
         failure = null;
         retreat = null;
-        if (drill == Drill.DELIVERIES) {
+        if (exercise() == Drill.DELIVERIES) {
             session.getWhite().restore(new Birb.Motion(125, 625, 0, 0));
             session.getBlack().restore(new Birb.Motion(625, 125, 0, 0));
         } else {
             // Scenario placement happens only on entry/retry; live flight always uses session input.
-            bird().restore(new Birb.Motion(drill == Drill.DASH ? 125 : 325,
-                    mirrorY(drill == Drill.DASH ? 725 : 625), 0, 0));
-            opponent().restore(new Birb.Motion(drill == Drill.RECOVERY ? 380 : 525,
-                    mirrorY(drill == Drill.RECOVERY ? 625 : drill == Drill.DEFEND ? 575 : 125), 0, 0));
+            bird().restore(new Birb.Motion(exercise() == Drill.DASH ? 125 : 325,
+                    mirrorY(exercise() == Drill.DASH ? 725 : 625), 0, 0));
+            opponent().restore(new Birb.Motion(exercise() == Drill.RECOVERY ? 380 : 525,
+                    mirrorY(exercise() == Drill.RECOVERY ? 625 : exercise() == Drill.DEFEND ? 575 : 125), 0, 0));
             retreat = new BirdPilot(session, side.flip(), SoloSettings.Level.HARD);
-            if (drill == Drill.RECOVERY || drill == Drill.DEFEND) pulse(side, GameAction.CARRY);
+            if (exercise() == Drill.RECOVERY || exercise() == Drill.DEFEND) pulse(side, GameAction.CARRY);
         }
     }
 
@@ -87,8 +110,8 @@ public final class FlightSchool extends InputAdapter {
     private Birb opponent() { return side == Side.WHITE ? session.getBlack() : session.getWhite(); }
     private Square origin() { return side == Side.WHITE ? Square.D2 : Square.D7; }
     private Square destination() {
-        if (drill == Drill.DASH) return side == Side.WHITE ? Square.D1 : Square.D8;
-        if (drill == Drill.WEIGHT) return side == Side.WHITE ? Square.F2 : Square.F7;
+        if (exercise() == Drill.DASH) return side == Side.WHITE ? Square.D1 : Square.D8;
+        if (exercise() == Drill.WEIGHT) return side == Side.WHITE ? Square.F2 : Square.F7;
         return side == Side.WHITE ? Square.D3 : Square.D6;
     }
     private static Square square(Birb bird) { return ChessBoardView.squareForPoint(bird.getX() + 25, bird.getY() + 25); }
@@ -99,12 +122,16 @@ public final class FlightSchool extends InputAdapter {
 
     public void update(float delta) {
         if (isFinished()) return;
-        if (drill == Drill.DELIVERIES) {
+        if (exercise() == Drill.DELIVERIES) {
             session.update(delta);
             advanceLesson();
         } else {
             // Check outcomes at each physics boundary, including inside catch-up frames.
-            session.update(delta, this::beforeStep, () -> { advanceDrill(); return !isFinished(); });
+            GameSession stepping = session;
+            session.update(delta, this::beforeStep, () -> {
+                advanceDrill();
+                return session == stepping && !isFinished();
+            });
             advanceDrill();
         }
     }
@@ -113,11 +140,11 @@ public final class FlightSchool extends InputAdapter {
         advanceDrill();
         if (isFinished()) return;
         dashOnStep = bird().isDashing();
-        if ((drill == Drill.RECOVERY && !bumped || drill == Drill.DEFEND && attackSteps < 60)) {
+        if ((exercise() == Drill.RECOVERY && !bumped || exercise() == Drill.DEFEND && attackSteps < 60)) {
             session.command(side.flip(), GameAction.LEFT, true);
             if (attackSteps == 0) {
                 pulse(side.flip(), GameAction.DASH);
-                if (drill == Drill.DEFEND) pulse(side.flip(), GameAction.FLAP);
+                if (exercise() == Drill.DEFEND) pulse(side.flip(), GameAction.FLAP);
             }
             attackSteps++;
         } else {
@@ -130,7 +157,8 @@ public final class FlightSchool extends InputAdapter {
         if (key == Keys.TAB) { next(); return true; }
         if (key == Keys.R) { retry(); return true; }
         if (key == Keys.F) { flip(); return true; }
-        if (key >= Keys.NUM_1 && key <= Keys.NUM_5) { select(Drill.values()[key - Keys.NUM_1]); return true; }
+        if (key == Keys.T) { toggleScoring(); return true; }
+        if (key >= Keys.NUM_1 && key <= Keys.NUM_6) { select(Drill.values()[key - Keys.NUM_1]); return true; }
         if (isFinished()) return true;
         if (drill == Drill.DELIVERIES) {
             advanceLesson();
@@ -157,30 +185,69 @@ public final class FlightSchool extends InputAdapter {
 
     private void advanceDrill() {
         if (isFinished()) return;
+        scoreEvents();
         if (session.getLastBump() != null) {
             bumped |= session.getLastBump().dropped();
-            if (drill == Drill.DEFEND) { fail("reason.bump"); return; }
-            if (drill == Drill.RECOVERY && bumped) stage = Stage.RECOVER;
+            if (exercise() == Drill.DEFEND) { fail("reason.bump"); return; }
+            if (exercise() == Drill.RECOVERY && bumped) stage = Stage.RECOVER;
         }
-        if (drill == Drill.DASH) {
+        if (exercise() == Drill.DASH) {
             if (square(bird()) == destination()) {
                 if (bird().isDashing() || dashOnStep) finish(); else fail("reason.dash");
             } else if (bird().getX() + 25 >= 400) fail("reason.dash");
         } else if (!session.getHistory().isEmpty()) {
             var move = session.getHistory().get(0);
-            if (move.from() != origin() || move.to() != destination()) fail("reason.destination");
-            else if (drill == Drill.RECOVERY && !bumped) fail("reason.recovery");
-            else if (drill == Drill.DEFEND && attackSteps < 60) fail("reason.early");
-            else if (stage == Stage.HEAVY_ROOK) reset(true);
-            else finish();
-        } else if (drill == Drill.DEFEND) {
+            if (move.from() != origin() || move.to() != destination()) {
+                if (run != null) run.miss();
+                fail("reason.destination");
+            } else if (exercise() == Drill.RECOVERY && !bumped) fail("reason.recovery");
+            else if (exercise() == Drill.DEFEND && attackSteps < 60) fail("reason.early");
+            else {
+                if (run != null) run.deliver();
+                if (stage == Stage.HEAVY_ROOK) reset(true); else finish();
+            }
+        } else if (exercise() == Drill.DEFEND) {
             if (session.getCarrier() != side) fail("reason.cargo");
             else if (attackSteps >= 60) stage = Stage.DELIVER;
         }
     }
 
-    private void fail(String key) { failure = key; stage = Stage.FAILED; session.releaseInput(); }
-    private void finish() { stage = Stage.COMPLETE; session.releaseInput(); }
+    private void scoreEvents() {
+        for (var event : session.getFeedback().events()) {
+            if (event.sequence() <= eventSequence) continue;
+            eventSequence = event.sequence();
+            if (run == null) continue;
+            switch (event.kind()) {
+                case ILLEGAL_DROP -> run.miss();
+                case BUMP, BUMP_DROP -> {
+                    // Only the first cargo-dropping ram required by recovery is scripted.
+                    if (!(exercise() == Drill.RECOVERY && stage == Stage.TAKE_BUMP
+                            && event.kind() == GameFeedback.Kind.BUMP_DROP)) run.bump();
+                }
+                default -> { }
+            }
+        }
+    }
+
+    private void fail(String key) {
+        failure = key;
+        stage = Stage.FAILED;
+        if (run != null) run.stop();
+        session.releaseInput();
+    }
+    private void finish() {
+        session.releaseInput();
+        if (drill == Drill.COURSE && courseLeg + 1 < COURSE.length) {
+            courseLeg++;
+            reset(false);
+            return;
+        }
+        stage = Stage.COMPLETE;
+        if (run != null) {
+            run.stop();
+            newBest = bests.record(drill, side, run.elapsedMillis());
+        }
+    }
 
     private void advanceLesson() {
         if (session.getHistory().size() == 2) { finish(); return; }
@@ -199,19 +266,21 @@ public final class FlightSchool extends InputAdapter {
     public String title() {
         if (drill == Drill.DELIVERIES) return text("lesson." + stage.name() + ".title");
         if (isFinished()) return text(isComplete() ? "result.success" : "result.failed");
-        return text(switch (drill) {
+        String title = text(switch (exercise()) {
             case DASH -> "dash.title";
             case WEIGHT -> stage == Stage.HEAVY_ROOK ? "weight.rook.title" : "weight.queen.title";
             case RECOVERY -> "recovery.title";
             case DEFEND -> "defend.title";
             default -> throw new IllegalStateException();
         }) + " / " + text(side == Side.WHITE ? "side.white" : "side.black");
+        return drill == Drill.COURSE ? text("course.title").replace("{leg}", Integer.toString(courseLeg + 1))
+                .replace("{total}", Integer.toString(COURSE.length)) + " " + title : title;
     }
     public String instruction() { return instruction(false); }
     public String touchInstruction() { return instruction(true); }
     private String instruction(boolean touch) {
         if (drill == Drill.DELIVERIES) return text("lesson." + stage.name() + (touch ? ".touchInstruction" : ".instruction"));
-        String key = isComplete() ? touch ? "result.touchHint" : "result.hint" : failure != null ? failure : switch (drill) {
+        String key = isComplete() ? touch ? "result.touchHint" : "result.hint" : failure != null ? failure : switch (exercise()) {
             case DASH -> "dash.instruction";
             case WEIGHT -> stage == Stage.HEAVY_ROOK ? "weight.rook.instruction" : "weight.queen.instruction";
             case RECOVERY -> bumped ? "recovery.deliver" : "recovery.instruction";
@@ -225,13 +294,40 @@ public final class FlightSchool extends InputAdapter {
     }
     public Square target() {
         if (isFinished()) return Square.NONE;
-        if (drill != Drill.DELIVERIES) return session.getCarrier() == null && drill != Drill.DASH ? origin() : destination();
+        if (drill != Drill.DELIVERIES) return session.getCarrier() == null && exercise() != Drill.DASH ? origin() : destination();
         return switch (stage) {
             case WHITE_FLY, WHITE_PICKUP -> Square.E2;
             case BLACK_FLY, BLACK_PICKUP -> Square.D7;
             default -> Square.NONE;
         };
     }
+
+    public String scoringAction(boolean touch) {
+        if (!canScore()) return "";
+        return text((isScored() ? "nav.practice" : "nav.scored") + (touch ? "" : ".key"));
+    }
+    public String scoreSummary() { return scoreSummary(false); }
+    public String scoreSummary(boolean touch) {
+        if (!canScore()) return "";
+        if (run == null) return text(touch ? "score.practice.touch" : "score.practice");
+        String best = getBestMillis() < 0 ? text("score.noBest") : seconds(getBestMillis());
+        return text("score.summary").replace("{time}", seconds(run.elapsedMillis()))
+                .replace("{clean}", Integer.toString(run.cleanDeliveries()))
+                .replace("{missed}", Integer.toString(run.missedDrops()))
+                .replace("{bumps}", Integer.toString(run.avoidableBumps()))
+                .replace("{best}", best) + (newBest ? "\n" + text("score.newBest") : "");
+    }
+    private String seconds(long millis) {
+        return text("score.seconds").replace("{seconds}", Long.toString(millis / 1000))
+                .replace("{hundredths}", (millis % 1000 < 100 ? "0" : "") + millis % 1000 / 10);
+    }
+    public long getElapsedMillis() { return run == null ? 0 : run.elapsedMillis(); }
+    public int getCleanDeliveries() { return run == null ? 0 : run.cleanDeliveries(); }
+    public int getMissedDrops() { return run == null ? 0 : run.missedDrops(); }
+    public int getAvoidableBumps() { return run == null ? 0 : run.avoidableBumps(); }
+    public long getBestMillis() { return bests.get(drill, side); }
+    public boolean isNewBest() { return newBest; }
+    public int getCourseLeg() { return courseLeg; }
 
     public void releaseInput() {
         session.releaseInput();

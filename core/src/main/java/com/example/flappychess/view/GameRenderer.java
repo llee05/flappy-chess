@@ -142,7 +142,8 @@ public final class GameRenderer implements Disposable {
         if (school == null) return Keys.UNKNOWN;
         if (inside(point, 172, 112, 224, 28)) return Keys.TAB;
         if (inside(point, 172, 80, 224, 28)) return Keys.R;
-        if (school.getDrill() != FlightSchool.Drill.DELIVERIES && inside(point, 172, 48, 224, 28)) return Keys.F;
+        if (school.canScore() && inside(point, 172, 48, 224, 28)) return Keys.F;
+        if (school.canScore() && inside(point, 172, 16, 224, 28)) return Keys.T;
         if (school.isFinished()) {
             if (inside(point, 584, 340, 208, 50)) return Keys.R;
             if (inside(point, 808, 340, 208, 50)) return Keys.TAB;
@@ -293,7 +294,8 @@ public final class GameRenderer implements Disposable {
 
     private void drawPanels(GameSession game) {
         if (boardOnly) return;
-        drawClockCard(game, Side.BLACK, 590);
+        if (school != null && school.canScore()) stepped(1212, 492, 224, 222, PANEL, GOLD);
+        else drawClockCard(game, Side.BLACK, 590);
         drawClockCard(game, Side.WHITE, 98);
         if (school != null) {
             stepped(172, 144, 224, 288, PANEL, GOLD);
@@ -301,6 +303,7 @@ public final class GameRenderer implements Disposable {
             stepped(172, 80, 224, 28, CARD, GOLD);
             if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
                 stepped(172, 48, 224, 28, CARD, GOLD);
+                stepped(172, 16, 224, 28, CARD, GOLD);
                 stepped(1212, 196, 224, 160, PANEL, GOLD);
             }
         }
@@ -346,7 +349,13 @@ public final class GameRenderer implements Disposable {
         if (boardOnly) return;
         drawBirdSprite(Side.BLACK, 284, 464, 6.5f, false, 0);
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
-        drawClockText(game, Side.BLACK, 590);
+        if (school != null && school.canScore()) {
+            float y = 694;
+            for (String line : school.scoreSummary().split("\\n")) {
+                text(line, 1228, y, 2, CREAM);
+                y -= 26;
+            }
+        } else drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
         if (school != null) {
             float y = lessonText(school.title(), 414, GOLD);
@@ -355,6 +364,7 @@ public final class GameRenderer implements Disposable {
             text(school.text("nav.retry.key"), 188, 100, 2, CREAM);
             if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
                 text(school.text("nav.flip.key"), 188, 68, 2, CREAM);
+                text(school.scoringAction(false), 188, 36, 2, CREAM);
                 lessonText(school.controls(false), 330, CREAM, 1220, 16);
             }
         }
@@ -554,15 +564,22 @@ public final class GameRenderer implements Disposable {
     private void schoolOverlay() {
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
-        stepped(532, 216, 536, 368, PANEL, EDGE);
-        outline(544, 228, 512, 344, 2, CARD);
+        stepped(532, 216, 536, school.isScored() ? 520 : 368, PANEL, EDGE);
+        outline(544, 228, 512, school.isScored() ? 496 : 344, 2, CARD);
         stepped(584, 340, 208, 50, MINT, INK);
         stepped(808, 340, 208, 50, BLUE, INK);
         if (school.isComplete()) stepped(650, 260, 300, 60, MINT, INK);
         shapes.end();
         batch.begin();
-        centered(school.title(), 800, 528, 2, GOLD);
-        lessonText(school.instruction(), 480, CREAM, 564, 34);
+        centered(school.title(), 800, school.isScored() ? 700 : 528, 2, GOLD);
+        lessonText(school.instruction(), school.isScored() ? 655 : 480, CREAM, 564, 34);
+        if (school.isScored()) {
+            float y = 580;
+            for (String line : school.scoreSummary().split("\\n")) {
+                centered(line, 800, y, 2, CREAM);
+                y -= 26;
+            }
+        }
         centered(school.text("nav.retry"), 688, 372, 2, INK);
         centered(school.text("nav.next"), 912, 372, 2, INK);
         if (school.isComplete()) centered(school.text("nav.play"), 800, 298, 2, INK);

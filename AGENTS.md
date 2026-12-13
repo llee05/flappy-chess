@@ -106,8 +106,8 @@ coordinates; clocks, setup, promotion, and rematches use native HTML controls.
   switching sides; do not derive clock time from the capped physics delta.
 - Game over freezes play. R or the Play again button starts a new session;
   Escape exits. White uses A/D, Space, E; black uses Left/Right, Up, Enter.
-- Flight School is untimed and available through the browser lobby. Enter starts a
-  normal match after completion; R retries, Tab chooses a drill, and F flips drill gravity.
+- Flight School starts untimed, offers optional scored drills, and is available
+  through the browser lobby. Enter starts a normal match after completion; R retries, Tab chooses a drill, and F flips drill gravity.
   M or the Sound control toggles device-local audio without changing game state.
 - Desktop play begins with match setup; Up/Down or Tab selects options, Left/Right
   changes them, and Enter starts. Setup cannot be reopened during play; S is Dash.

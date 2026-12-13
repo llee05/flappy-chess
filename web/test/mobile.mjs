@@ -109,7 +109,7 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('solo-summary').dataset.chess"), 'SPARROW', 'Touch picks the solo level');
   await screenshot('mobile-solo-black');
   await touch.tap('#match-lobby');
-  await until(async () => { await frame(); return evaluate("!document.body?.dataset.game"); }, 'leaving solo with touch Lobby');
+  await until(async () => { await frame(); return evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"); }, 'leaving solo with touch Lobby');
   await checkTouchLesson(browser);
   console.log('Mobile checks passed: responsive layouts, multi-touch, single flaps, cancellation, focus, delivery, swaps, touch Lobby/Sound, the touch level picker, and solo ownership.');
 }
@@ -204,5 +204,35 @@ async function checkTouchLesson(browser) {
   await touch.tap('#mobile-complete [data-key="ENTER"]');
   await until(() => evaluate("document.body.dataset.mode === 'local'"), 'starting a match after the touch lesson');
   await touch.tap('#match-lobby');
-  await until(() => evaluate("!document.body?.dataset.game"), 'leaving lesson match with touch Lobby');
+  await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving lesson match with touch Lobby');
+
+  await evaluate("document.getElementById('tutorial').click()");
+  await stage('WHITE_FLY');
+  await touch.tap('#school-next');
+  await stage('DASH');
+  await touch.tap('#school-scoring');
+  await until(() => evaluate("document.getElementById('mobile-school-score').textContent.includes('SCORED RUN')"), 'starting touch scoring');
+  for (const [width, height] of [[320, 568], [844, 390], [667, 375], [768, 1024]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    await until(() => evaluate(`Math.abs(document.getElementById('canvas').width - document.getElementById('canvas').getBoundingClientRect().width) < 1`), 'resizing scored touch drill');
+    await mobileLayoutFits(evaluate);
+  }
+  await touch.down('[data-hold="D"]'); // An ordinary crossing deliberately fails dash timing.
+  await stage('FAILED');
+  await touch.up();
+  assert.match(await evaluate("document.getElementById('mobile-dialog-note').textContent"), /SCORED RUN.*BEST --/s);
+  await touch.tap('#school-retry');
+  await stage('DASH');
+  await touch.tap('#school-flip');
+  await until(() => evaluate("document.getElementById('touch-first').dataset.side === 'BLACK'"), 'flipping scored touch gravity');
+  for (let i = 0; i < 4; i++) await touch.tap('#school-next');
+  await stage('DASH');
+  assert.match(await evaluate("document.getElementById('mobile-lesson-title').textContent"), /COURSE 1\/4/);
+  await touch.tap('#school-retry');
+  await stage('DASH');
+  await touch.tap('#school-scoring');
+  await until(() => evaluate("document.getElementById('school-scoring').textContent === 'Start scored run'"), 'restoring untimed touch practice');
+  await screenshot('mobile-scored-course');
+  await touch.tap('#match-lobby');
+  await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving scored touch drills');
 }

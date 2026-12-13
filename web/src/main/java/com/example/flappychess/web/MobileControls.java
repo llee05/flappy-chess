@@ -24,7 +24,7 @@ final class MobileControls {
                 case "E" -> Keys.E;
                 case "S" -> Keys.S; case "DOWN" -> Keys.DOWN;
                 case "Q" -> Keys.Q; case "R" -> Keys.R; case "B" -> Keys.B; case "N" -> Keys.N;
-                case "X" -> Keys.X; case "F" -> Keys.F; case "TAB" -> Keys.TAB;
+                case "T" -> Keys.T; case "X" -> Keys.X; case "F" -> Keys.F; case "TAB" -> Keys.TAB;
                 case "ESCAPE" -> Keys.ESCAPE; case "M" -> Keys.M;
                 default -> Keys.UNKNOWN;
             };
@@ -61,7 +61,10 @@ final class MobileControls {
                 school != null, school != null && school.isComplete(), school == null ? "" : school.title(),
                 school == null ? "" : school.touchInstruction(), school != null && school.isFinished(),
                 school == null ? "" : school.text("nav.next"), school == null ? "" : school.text("nav.retry"),
-                school == null || school.getDrill() == FlightSchool.Drill.DELIVERIES ? "" : school.text("nav.flip"));
+                school == null || school.getDrill() == FlightSchool.Drill.DELIVERIES ? "" : school.text("nav.flip"),
+                school == null ? "" : school.scoringAction(true), school == null ? "" : school.scoreSummary(true),
+                school == null || !school.canScore() ? "" : school.text("score.rules"),
+                school == null ? "" : school.text("score.help"));
     }
 
     private static String clock(GameSession game, Side side) {
@@ -70,9 +73,9 @@ final class MobileControls {
         return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }
 
-    @JSBody(params = {"turn", "white", "black", "carrier", "promotion", "result", "reason", "ownSide", "solo", "tutorial", "complete", "title", "instruction", "finished", "next", "retry", "flip"},
-            script = "window.FlappyMobile.present({turn: turn, white: white, black: black, carrier: carrier, promotion: promotion, result: result, reason: reason, ownSide: ownSide, solo: solo, tutorial: tutorial, complete: complete, title: title, instruction: instruction, finished: finished, next: next, retry: retry, flip: flip});")
+    @JSBody(params = {"turn", "white", "black", "carrier", "promotion", "result", "reason", "ownSide", "solo", "tutorial", "complete", "title", "instruction", "finished", "next", "retry", "flip", "scoring", "score", "rules", "rulesLabel"},
+            script = "window.FlappyMobile.present({turn: turn, white: white, black: black, carrier: carrier, promotion: promotion, result: result, reason: reason, ownSide: ownSide, solo: solo, tutorial: tutorial, complete: complete, title: title, instruction: instruction, finished: finished, next: next, retry: retry, flip: flip, scoring: scoring, score: score, rules: rules, rulesLabel: rulesLabel});")
     private static native void show(String turn, String white, String black, String carrier, boolean promotion,
             String result, String reason, String ownSide, boolean solo, boolean tutorial, boolean complete,
-            String title, String instruction, boolean finished, String next, String retry, String flip);
+            String title, String instruction, boolean finished, String next, String retry, String flip, String scoring, String score, String rules, String rulesLabel);
 }
