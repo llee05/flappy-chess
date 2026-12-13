@@ -99,9 +99,10 @@ public final class FlappyChessGame extends ApplicationAdapter {
                 if (key == Keys.ESCAPE) { exitAction.run(); return true; }
                 if (key == Keys.M) { renderer.toggleSound(); return true; }
                 if (setupInput.keyDown(key)) return true;
-                if (school != null && school.isComplete()) {
-                    if (key == Keys.ENTER) restart(false);
-                    else if (key == Keys.R) restart(true);
+                if (school != null) {
+                    if (school.isComplete() && key == Keys.ENTER) restart(false);
+                    else school.keyDown(key);
+                    if (school != null) session = school.getSession();
                     return true;
                 }
                 if ((key == Keys.R || key == Keys.X) && session.isGameOver()) { rematch(key == Keys.X); return true; }
@@ -126,6 +127,10 @@ public final class FlappyChessGame extends ApplicationAdapter {
                     if (point.x >= 650 && point.x <= 950 && point.y >= 260 && point.y <= 320) startConfiguredMatch();
                     return true;
                 }
+                if (school != null) {
+                    int key = renderer.schoolKeyAt(point);
+                    if (key != Keys.UNKNOWN) { school.keyDown(key); session = school.getSession(); return true; }
+                }
                 if (!session.isGameOver() && session.getChess().hasPendingPromotion()) {
                     int key = GameRenderer.promotionKeyAt(point);
                     if (key != Keys.UNKNOWN) {
@@ -147,7 +152,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
     @Override public void render() {
         if (!waitingToStart) {
             if (school == null) match.update(Gdx.graphics.getDeltaTime());
-            else school.update(Gdx.graphics.getDeltaTime());
+            else { school.update(Gdx.graphics.getDeltaTime()); session = school.getSession(); }
         }
         renderer.render(session, school, setup);
         if (smokeTest && ++frames == 30) {
@@ -181,7 +186,8 @@ public final class FlappyChessGame extends ApplicationAdapter {
     }
     @Override public void pause() { releaseInput(); }
     public void releaseInput() {
-        if (match != null) match.releaseInput();
+        if (school != null) school.releaseInput();
+        else if (match != null) match.releaseInput();
         else if (session != null) session.releaseInput();
     }
     @Override public void dispose() {

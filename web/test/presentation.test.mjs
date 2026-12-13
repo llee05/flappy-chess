@@ -95,3 +95,27 @@ test('unchanged sound sync paints the saved preference once without repeated sto
   for (let i = 0; i < 600; i++) dom.window.FlappySound.sync(true);
   assert.equal(writes(), initialized + 1);
 });
+
+
+test('drill failures retain the reason and immediate retry while blocking flight pads', async () => {
+  const { window, byId } = await mobile();
+  window.FlappyMobile.present({ ...playing, tutorial: true, finished: true, ownSide: 'BLACK',
+    title: 'TRY AGAIN', instruction: 'The ram hit you. Retry and flap away from its path.',
+    next: 'Next drill', retry: 'Retry', flip: 'Flip gravity' });
+  assert.equal(byId('mobile-school-actions').hidden, false);
+  assert.equal(byId('school-retry').textContent, 'Retry');
+  assert.equal(byId('school-next').textContent, 'Next drill');
+  assert.equal(byId('school-flip').textContent, 'Flip gravity');
+  assert.equal(byId('mobile-dialog').hidden, false);
+  assert.equal(byId('mobile-dialog-title').textContent, 'TRY AGAIN');
+  assert.match(byId('mobile-dialog-note').textContent, /ram hit you/);
+  assert.equal(byId('touch-first').hidden, true);
+  assert.equal(byId('touch-second').hidden, true);
+  window.FlappyMobile.present({ ...playing, tutorial: true, ownSide: 'BLACK' });
+  assert.equal(byId('mobile-dialog').hidden, true);
+  assert.equal(byId('touch-first').hidden, false);
+  assert.equal(byId('touch-second').hidden, true);
+  assert.equal(byId('touch-first').dataset.side, 'BLACK');
+  window.FlappyMobile.present(playing);
+  assert.equal(byId('mobile-school-actions').hidden, true);
+});

@@ -138,6 +138,18 @@ public final class GameRenderer implements Disposable {
         render(game, null);
     }
 
+    public int schoolKeyAt(Vector2 point) {
+        if (school == null) return Keys.UNKNOWN;
+        if (inside(point, 172, 112, 224, 28)) return Keys.TAB;
+        if (inside(point, 172, 80, 224, 28)) return Keys.R;
+        if (school.getDrill() != FlightSchool.Drill.DELIVERIES && inside(point, 172, 48, 224, 28)) return Keys.F;
+        if (school.isFinished()) {
+            if (inside(point, 584, 340, 208, 50)) return Keys.R;
+            if (inside(point, 808, 340, 208, 50)) return Keys.TAB;
+        }
+        return Keys.UNKNOWN;
+    }
+
     public void render(GameSession game, FlightSchool school) {
         render(game, school, null);
     }
@@ -199,7 +211,7 @@ public final class GameRenderer implements Disposable {
             batch.end();
         }
         if (!boardOnly) {
-            if (game.isGameOver() && !review.isActive() || game.getChess().hasPendingPromotion() || school != null && school.isComplete()) overlay(game);
+            if (game.isGameOver() && !review.isActive() || game.getChess().hasPendingPromotion() || school != null && school.isFinished()) overlay(game);
             if (setup != null) setupOverlay(setup);
         }
         canvas.end();
@@ -283,7 +295,15 @@ public final class GameRenderer implements Disposable {
         if (boardOnly) return;
         drawClockCard(game, Side.BLACK, 590);
         drawClockCard(game, Side.WHITE, 98);
-        if (school != null && !school.isComplete()) stepped(172, 168, 224, 232, PANEL, GOLD);
+        if (school != null) {
+            stepped(172, 144, 224, 288, PANEL, GOLD);
+            stepped(172, 112, 224, 28, CARD, GOLD);
+            stepped(172, 80, 224, 28, CARD, GOLD);
+            if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
+                stepped(172, 48, 224, 28, CARD, GOLD);
+                stepped(1212, 196, 224, 160, PANEL, GOLD);
+            }
+        }
     }
 
     private void drawClockCard(GameSession game, Side side, float y) {
@@ -328,23 +348,33 @@ public final class GameRenderer implements Disposable {
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
         drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
-        if (school != null && !school.isComplete()) {
-            float y = lessonText(school.title(), 382, GOLD);
-            lessonText(school.instruction(), y - 16, CREAM);
+        if (school != null) {
+            float y = lessonText(school.title(), 414, GOLD);
+            lessonText(school.instruction(), y - 8, CREAM);
+            text(school.text("nav.next.key"), 188, 132, 2, CREAM);
+            text(school.text("nav.retry.key"), 188, 100, 2, CREAM);
+            if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
+                text(school.text("nav.flip.key"), 188, 68, 2, CREAM);
+                lessonText(school.controls(false), 330, CREAM, 1220, 16);
+            }
         }
     }
 
     private float lessonText(String value, float y, Color color) {
+        return lessonText(value, y, color, 188, 16);
+    }
+
+    private float lessonText(String value, float y, Color color, float x, int columns) {
         String line = "";
         for (String word : value.toUpperCase(Locale.ROOT).split(" ")) {
-            if (!line.isEmpty() && (line.length() + word.length() + 1) > 16) {
-                text(line, 188, y, 2, color);
+            if (!line.isEmpty() && (line.length() + word.length() + 1) > columns) {
+                text(line, x, y, 2, color);
                 y -= 22;
                 line = "";
             }
             line += (line.isEmpty() ? "" : " ") + word;
         }
-        text(line, 188, y, 2, color);
+        text(line, x, y, 2, color);
         return y - 22;
     }
 
@@ -521,11 +551,27 @@ public final class GameRenderer implements Disposable {
                 snap(y - height / 2), width, height);
     }
 
+    private void schoolOverlay() {
+        beginShapes();
+        rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
+        stepped(532, 216, 536, 368, PANEL, EDGE);
+        outline(544, 228, 512, 344, 2, CARD);
+        stepped(584, 340, 208, 50, MINT, INK);
+        stepped(808, 340, 208, 50, BLUE, INK);
+        if (school.isComplete()) stepped(650, 260, 300, 60, MINT, INK);
+        shapes.end();
+        batch.begin();
+        centered(school.title(), 800, 528, 2, GOLD);
+        lessonText(school.instruction(), 480, CREAM, 564, 34);
+        centered(school.text("nav.retry"), 688, 372, 2, INK);
+        centered(school.text("nav.next"), 912, 372, 2, INK);
+        if (school.isComplete()) centered(school.text("nav.play"), 800, 298, 2, INK);
+        batch.end();
+    }
+
     private void overlay(GameSession game) {
-        boolean complete = school != null && school.isComplete();
-        boolean ended = game.isGameOver() || complete;
-        Vector2 pointer = unproject(Gdx.input.getX(), Gdx.input.getY());
-        boolean hover = pointer.x >= 650 && pointer.x <= 950 && pointer.y >= 260 && pointer.y <= 320;
+        if (school != null) { schoolOverlay(); return; }
+        boolean ended = game.isGameOver();
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
         stepped(532, 216, 536, 368, PANEL, EDGE);
@@ -534,29 +580,19 @@ public final class GameRenderer implements Disposable {
         star(1030, 548, 4, GOLD);
         rect(764, 554, 72, 4, GOLD);
         if (ended) {
-            if (complete) stepped(650, 260, 300, 60, hover ? CREAM : MINT, INK);
-            else {
-                stepped(584, 260, 208, 60, MINT, INK);
-                stepped(808, 260, 208, 60, BLUE, INK);
-            }
+            stepped(584, 260, 208, 60, MINT, INK);
+            stepped(808, 260, 208, 60, BLUE, INK);
         } else {
             for (int i = 0; i < 4; i++) stepped(584 + i * 112, 278, 96, 118, CARD, EDGE);
         }
         shapes.end();
         batch.begin();
-        centered(complete ? "FLIGHT SCHOOL COMPLETE" : ended ? "ROUND " + game.getSeries().round() + " COMPLETE" : "LEVEL UP", 800, 528, 2, GOLD);
-        centered(complete ? "READY TO PLAY!" : ended ? game.getResult().toUpperCase(Locale.ROOT) : "PROMOTION", 800, 486, 4, CREAM);
-        centered(complete ? "Both birds mastered." : ended ? game.getReason() : "Choose a piece. The clock is running.", 800, 434, 2, MUTED);
+        centered(ended ? "ROUND " + game.getSeries().round() + " COMPLETE" : "LEVEL UP", 800, 528, 2, GOLD);
+        centered(ended ? game.getResult().toUpperCase(Locale.ROOT) : "PROMOTION", 800, 486, 4, CREAM);
+        centered(ended ? game.getReason() : "Choose a piece. The clock is running.", 800, 434, 2, MUTED);
         if (ended) {
-            if (complete) {
-                drawBirdSprite(Side.WHITE, 766, 376, 4, false, 1);
-                drawBirdSprite(Side.BLACK, 834, 376, 4, true, 1);
-            }
-            if (complete) centered("PLAY LOCAL", 800, 298, 2, INK);
-            else {
-                centered("PLAY AGAIN", 688, 298, 2, INK);
-                centered("SWAP COLORS", 912, 298, 2, INK);
-            }
+            centered("PLAY AGAIN", 688, 298, 2, INK);
+            centered("SWAP COLORS", 912, 298, 2, INK);
         } else {
             PieceType[] options = {PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT};
             String[] labels = {"Q QUEEN", "R ROOK", "B BISHOP", "N KNIGHT"};

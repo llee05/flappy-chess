@@ -43,7 +43,7 @@ validated desktop target; browser play is validated in Chromium.
 The browser version supports solo play, local play on one device, online random
 matchmaking, and invite-link rooms over WebRTC. Players need a touch screen or
 keyboard and a WebGL-capable browser, with no Java installation. The desktop
-launcher supports solo and local play.
+launcher supports solo, local play, and Flight School.
 
 ### Mobile play
 
@@ -255,6 +255,30 @@ D5. The lesson highlights the target pawn and allows retries and cancelled
 pickups. After both deliveries, **Enter** or **Play local** starts a regular
 match; **R** repeats the lesson.
 
+Flight School also has four independent skill drills. **Tab / Next drill** cycles
+between the pawn lesson, dash timing, heavy cargo, bump recovery, and defending a
+delivery. **1–5** select them directly on a keyboard. **R / Retry** instantly resets
+the current exercise, including after a missed target or a ram. **F / Flip gravity**
+restarts a drill with the other bird. Either keyboard layout controls the training
+bird; touch drills use one control pad. The pawn lesson keeps its two-player controls.
+
+- **Dash timing:** cross the highlighted D1 (White) or D8 (Black) square during an
+  active dash. Crossing without a dash, or passing the target, ends the attempt.
+- **Heavy cargo:** pick up the rook at D2 / D7 and legally deliver it to F2 / F7,
+  then repeat with a queen. Both use their normal match weight and flap strength.
+- **Bump recovery:** a real ram knocks the carried pawn back to D2 / D7. Recover
+  after the stun, pick it up again, and deliver to D3 / D6.
+- **Defend the delivery:** keep the pawn carried, evade the incoming leftward ram,
+  then deliver to D3 / D6 once the instruction confirms the ram has passed.
+
+The drills are untimed and use ordinary match physics, collisions, and legal
+moves. Their marked targets and result screens show the success or retry condition.
+The desktop can launch the same school directly:
+
+```sh
+./gradlew :lwjgl3:run --args=--flight-school
+```
+
 Pickups and deliveries have small pixel bursts and a brief piece animation;
 captures get a larger gold burst. Invalid drops flash the destination, with legal
 targets left visible. Quiet sound
@@ -309,7 +333,8 @@ policy: K+N versus K+N remains playable, while a lone king cannot win on time.
 - `core/src/main/java/com/example/flappychess/model`: tuned bird physics,
   chess rules, and clock models, with the package renamed.
 - `core/.../controller`: adapted input and chess controllers plus `GameSession`.
-- `core/.../controller/FlightSchool`: untimed, guided deliveries for both gravity directions.
+- `core/.../controller/FlightSchool`: untimed deliveries and four replayable skill drills for both gravity directions.
+- `assets/content/flight-school.properties`: shared Flight School copy for the native and browser presentations.
 - `model/MatchSettings` and `controller/MatchSetup`: bounded time controls and local setup choices.
 - `controller/MatchSeries` and `LocalMatch`: player identities, scores, color swaps and local input ownership.
 - `model/SoloSettings`, `controller/ChessSearch`, `BirdPilot` and `AiOpponent`:
