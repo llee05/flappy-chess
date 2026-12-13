@@ -109,6 +109,13 @@
         const repeat = byId('mobile-complete').querySelector('[data-key="R"]');
         if (repeat && repeat.textContent !== state.retry) repeat.textContent = state.retry;
       }
+      text('school-scoring', state.scoring || '');
+      byId('school-scoring').hidden = !state.scoring;
+      text('mobile-school-score', (state.score || '').replace(/\n/g, ' · '));
+      byId('mobile-school-score').hidden = !state.tutorial || !state.score || state.finished || state.complete;
+      text('mobile-school-rules-text', state.rules || '');
+      text('mobile-school-rules-label', state.rulesLabel || '');
+      byId('mobile-school-rules').hidden = !state.tutorial || !state.rules;
       text('school-flip', state.flip || '');
       byId('school-flip').hidden = !state.flip;
       byId('mobile-lesson').hidden = !state.tutorial || state.finished || state.complete;
@@ -126,7 +133,7 @@
       text('mobile-dialog-title', promotion ? 'Choose promotion'
         : state.tutorial && (state.finished || state.complete) ? state.title : state.result || '');
       text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? 'Your opponent is choosing a piece.' : 'Your clock is running. Choose your new piece.'
-          : state.tutorial && (state.finished || state.complete) ? state.instruction
+          : state.tutorial && (state.finished || state.complete) ? state.instruction + (state.score ? '\n' + state.score.replace(/\n/g, ' · ') : '')
             : `${state.reason || ''}${state.ownSide ? ' Both players must choose the same rematch option. ' + byId('network-status').textContent : ''}`);
     }
   };

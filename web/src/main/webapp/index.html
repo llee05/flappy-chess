@@ -28,7 +28,9 @@
         <button id="school-next" type="button" data-key="TAB"></button>
         <button id="school-retry" type="button" data-key="R"></button>
         <button id="school-flip" type="button" data-key="F"></button>
+        <button id="school-scoring" type="button" data-key="T" hidden></button>
       </div>
+      <output id="mobile-school-score" aria-live="off" hidden></output>
       <section id="mobile-lesson" hidden aria-labelledby="mobile-lesson-title">
         <strong id="mobile-lesson-title"></strong>
         <p id="mobile-lesson-instruction"></p>
@@ -74,6 +76,10 @@
           <button type="button" data-hold="ENTER" class="carry">Pick / drop</button>
         </div>
       </section>
+      <details id="mobile-school-rules" hidden>
+        <summary id="mobile-school-rules-label"></summary>
+        <p id="mobile-school-rules-text"></p>
+      </details>
     </footer>
   </div>
   <main id="welcome">
@@ -180,7 +186,7 @@
             <p><strong>WHITE</strong><br>A / D &nbsp; Move<br>SPACE &nbsp; Flap<br>S &nbsp; Dash<br>E &nbsp; Pick / drop</p>
             <p><strong>BLACK</strong><br>LEFT / RIGHT &nbsp; Move<br>UP &nbsp; Flap<br>DOWN &nbsp; Dash<br>ENTER &nbsp; Pick / drop</p>
           </div>
-          <p class="note">Flight School is always untimed. Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
+          <p class="note">Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
         </div>
       </section>
       <noscript>Enable JavaScript to play Flappy Chess.</noscript>
@@ -193,6 +199,7 @@
     <button id="leave-room" type="button" aria-label="Leave online match and return to lobby">LOBBY</button>
   </aside>
   <output id="match-summary" class="sr-only" aria-live="polite"></output>
+  <output id="flight-run-summary" class="sr-only" aria-live="off"></output>
   <output id="lesson-summary" class="sr-only" aria-live="polite"></output>
   <output id="action-feedback" class="sr-only" aria-live="polite"></output>
   <output id="setup-summary" class="sr-only" aria-live="polite"></output>

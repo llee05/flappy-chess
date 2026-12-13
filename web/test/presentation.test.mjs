@@ -8,9 +8,9 @@ async function mobile() {
     const pad = dom.byId(id);
     pad.parts = { '.flap': dom.byId(id + '-flap'), '.carry': dom.byId(id + '-carry') };
   }
-  const lobby = dom.button('ESCAPE'), sound = dom.button('M'), steering = dom.button('A', true);
+  const lobby = dom.button('ESCAPE'), sound = dom.button('M'), scoring = dom.button('T'), steering = dom.button('A', true);
   await dom.run('mobile.js');
-  return { ...dom, lobby, sound, steering };
+  return { ...dom, lobby, sound, scoring, steering };
 }
 const playing = { white: '5:00', black: '5:00', turn: 'WHITE', title: '', instruction: '' };
 
@@ -118,4 +118,32 @@ test('drill failures retain the reason and immediate retry while blocking flight
   assert.equal(byId('touch-first').dataset.side, 'BLACK');
   window.FlappyMobile.present(playing);
   assert.equal(byId('mobile-school-actions').hidden, true);
+});
+
+test('scored touch runs expose the toggle, live counts, frozen result and one-tap retry path', async () => {
+  const { window, byId, scoring, steering } = await mobile();
+  const events = [];
+  window.FlappyMobile.bind((key, down) => events.push([key, down]), () => events.push('release'));
+  const run = { ...playing, tutorial: true, ownSide: 'BLACK', scoring: 'Untimed practice',
+    score: 'SCORED RUN\nTIME 4.50s\nCLEAN 1\nMISSED DROPS 0\nBUMPS 0\nBEST --',
+    rules: 'The required recovery ram is free.', rulesLabel: 'Scoring rules' };
+  window.FlappyMobile.present(run);
+  assert.equal(byId('school-scoring').hidden, false);
+  assert.equal(byId('school-scoring').textContent, 'Untimed practice');
+  assert.match(byId('mobile-school-score').textContent, /TIME 4.50s.*CLEAN 1/);
+  assert.equal(byId('mobile-school-rules-text').textContent, run.rules);
+  assert.equal(byId('mobile-school-rules-label').textContent, run.rulesLabel);
+  events.length = 0;
+  steering.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 4, preventDefault() {} });
+  window.FlappyMobile.present({ ...run, score: run.score.replace('4.50', '4.51') });
+  assert.deepEqual(events.splice(0), [['A', true]], 'Timer repaint must not release held flight input');
+  scoring.dispatchEvent({ type: 'click' });
+  assert.deepEqual(events.splice(0), [['A', false], 'release', ['T', true], ['T', false]]);
+  window.FlappyMobile.present({ ...run, finished: true, complete: true, instruction: 'Tap Retry to repeat.' });
+  assert.equal(byId('mobile-school-score').hidden, true);
+  assert.match(byId('mobile-dialog-note').textContent, /Retry.*\nSCORED RUN.*TIME 4.50s/);
+  window.FlappyMobile.present(playing);
+  assert.equal(byId('school-scoring').hidden, true);
+  assert.equal(byId('mobile-school-rules').hidden, true);
+  assert.equal(byId('mobile-school-score').hidden, true);
 });

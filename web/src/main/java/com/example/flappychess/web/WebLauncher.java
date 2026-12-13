@@ -54,7 +54,8 @@ public final class WebLauncher {
                 game.render();
                 var school = game.getFlightSchool();
                 describeLesson(school == null ? "" : school.getStage().name(),
-                        school == null ? "" : school.title() + ". " + school.instruction());
+                        school == null ? "" : school.title() + ". " + school.instruction() + (school.isFinished() ? " " + school.scoreSummary() : ""));
+                describeRun(school == null ? "" : school.scoreSummary());
                 describeFeedback(game.feedbackMessage(), game.isSoundEnabled());
                 describeTimeControl(game.getSession().getSettings().label());
                 describeSetup(game.getMatchSetup());
@@ -201,6 +202,9 @@ public final class WebLauncher {
 
     @JSBody(params = {"stage", "text"}, script = "const summary = document.getElementById('lesson-summary'); summary.dataset.stage = stage; if (summary.textContent !== text) summary.textContent = text; document.body.dataset.mode = stage ? 'tutorial' : 'local';")
     private static native void describeLesson(String stage, String text);
+
+    @JSBody(params = "text", script = "const summary = document.getElementById('flight-run-summary'); if (summary.textContent !== text) summary.textContent = text;")
+    private static native void describeRun(String text);
 
     @JSBody(params = {"text", "sound"}, script = "const summary = document.getElementById('action-feedback'); if (summary.textContent !== text) summary.textContent = text; document.body.dataset.sound = sound ? 'on' : 'off'; if (window.FlappySound) window.FlappySound.sync(sound);")
     static native void describeFeedback(String text, boolean sound);

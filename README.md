@@ -220,7 +220,7 @@ Choices range from one to sixty minutes, with increments up to sixty seconds,
 or **Untimed practice** with no clock. The default is five minutes with no bonus.
 The online room creator chooses the time control for both players, while random
 matchmaking uses the five-minute default, and rematches
-keep the match's time control. The browser remembers your last choice. Flight School stays untimed.
+keep the match's time control. The browser remembers your last choice. Flight School starts in untimed practice.
 
 The desktop opens a **New match** setup screen. Use **Up/Down** or **Tab** to
 select an option, **Left/Right** or **Space** to change it, and **Enter** to start.
@@ -271,8 +271,27 @@ bird; touch drills use one control pad. The pawn lesson keeps its two-player con
 - **Defend the delivery:** keep the pawn carried, evade the incoming leftward ram,
   then deliver to D3 / D6 once the instruction confirms the ram has passed.
 
-The drills are untimed and use ordinary match physics, collisions, and legal
-moves. Their marked targets and result screens show the success or retry condition.
+The drills start untimed and use ordinary match physics, collisions, and legal
+moves. **T / Start scored run** opts the current drill into scoring; **T / Untimed
+practice** switches back. Scoring starts on entry or retry, continues through focus
+loss, and freezes on success or failure. The result shows elapsed time, clean
+deliveries, missed drops, and avoidable bumps. A delivery is clean if no illegal or
+wrong-target drop or avoidable bump spoiled it since the previous delivery.
+Cancelling a pickup is free. The recovery drill's required cargo-dropping impact
+is also free; other impacts count. Mistakes do not add artificial seconds.
+
+**6** or **Next drill** after Defend selects a short **combined course**: dash,
+rook and queen, recovery, then defend. Each leg starts automatically and keeps
+the same gravity direction. In scored mode its timer and counts carry across all
+four legs; **R / Retry** restarts the whole course with one press or tap.
+
+The fastest successful scored run is saved locally for each drill/course and
+gravity direction, separately from other exercises. Failed and practice runs do
+not replace records. Desktop and browser use the existing device preferences;
+records are not shared online. If storage is unavailable, records last for the
+current visit. The original two-bird pawn lesson remains untimed.
+
+Their marked targets and result screens show the success or retry condition.
 The desktop can launch the same school directly:
 
 ```sh
@@ -333,7 +352,7 @@ policy: K+N versus K+N remains playable, while a lone king cannot win on time.
 - `core/src/main/java/com/example/flappychess/model`: tuned bird physics,
   chess rules, and clock models, with the package renamed.
 - `core/.../controller`: adapted input and chess controllers plus `GameSession`.
-- `core/.../controller/FlightSchool`: untimed deliveries and four replayable skill drills for both gravity directions.
+- `core/.../controller/FlightSchool`: untimed deliveries, four optionally scored skill drills, and a combined course for both gravity directions.
 - `assets/content/flight-school.properties`: shared Flight School copy for the native and browser presentations.
 - `model/MatchSettings` and `controller/MatchSetup`: bounded time controls and local setup choices.
 - `controller/MatchSeries` and `LocalMatch`: player identities, scores, color swaps and local input ownership.

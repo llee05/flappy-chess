@@ -469,3 +469,13 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
 .match-actions button { min-height: 44px; margin: 0; padding: 6px 14px; font-size: 12px; }
 #mobile-lesson { margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
 #mobile-lesson p { margin: 4px 0 0; }
+
+#mobile-school-score, #mobile-school-rules { display: block; margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
+#mobile-school-score[hidden], #mobile-school-rules[hidden] { display: none; }
+#mobile-school-rules summary { cursor: pointer; }
+#mobile-school-rules p { margin: 4px 0 0; }
+#mobile-dialog-note { white-space: pre-line; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .mobile #mobile-school-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .mobile #mobile-school-actions button { font-size: 10px; padding: 4px; }
+}
