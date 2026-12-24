@@ -4,6 +4,7 @@ import { checkHistory } from './history.mjs';
 import { checkSolo } from './solo.mjs';
 import { checkMobile } from './mobile.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
+import { checkOnboarding } from './flight.mjs';
 
 await withBrowser(async browser => {
   const page = await browser.page();
@@ -150,4 +151,5 @@ await withBrowser(async browser => {
   console.log(`Browser smoke checks passed. Screenshots: ${browser.reports}`);
 });
 
+await withBrowser(checkOnboarding);
 await withBrowser(checkMobile);
