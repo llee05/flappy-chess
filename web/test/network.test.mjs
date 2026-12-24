@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { contentText } from './dom-fixture.mjs';
 
 const source = await readFile(new URL('../src/main/webapp/network.js', import.meta.url), 'utf8');
 const protocol = 123;
@@ -48,7 +49,7 @@ async function inviteLobby(host = false, startProtocol = protocol) {
     constructor() { super(); peers.push(this); }
     connect() { return candidate; }
   }
-  const window = { RTCPeerConnection: {}, addEventListener() {} };
+  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText: await contentText() };
   const starts = [];
   vm.runInNewContext(source, {
     window, Peer, URL, URLSearchParams,

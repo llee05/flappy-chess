@@ -25,6 +25,14 @@
     release();
     document.body.classList.toggle('mobile', media.matches);
   };
+  // Accessible names come from the catalog too; the markup keeps the same English as a fallback.
+  const name = (element, value) => {
+    if (element && element.getAttribute('aria-label') !== value) element.setAttribute('aria-label', value);
+  };
+  name(document.querySelector('.mobile-clocks'), window.FlappyText.get('mobile', 'hud.clocks'));
+  name(document.querySelector('.match-actions'), window.FlappyText.get('mobile', 'hud.actions'));
+  name(byId('canvas'), window.FlappyText.get('mobile', 'board.label'));
+  name(byId('touch-controls'), window.FlappyText.get('mobile', 'pads.label'));
   updateLayout();
   media.addEventListener('change', updateLayout);
   window.addEventListener('resize', release);
@@ -64,17 +72,24 @@
       sendKey?.(button.dataset.key, false);
     });
   }
-  const pad = (id, side, label, carrier) => {
+  const pad = (id, side, player, carrier) => {
     const element = byId(id);
     element.dataset.side = side;
-    text(id + '-label', `${label} · ${side === 'WHITE' ? 'White ↓' : 'Black ↑'}`);
+    const white = side === 'WHITE';
+    text(id + '-label', window.FlappyText.get('mobile', 'pad.label', { player,
+      side: white ? window.FlappyText.get('mobile', 'pad.side.white') : window.FlappyText.get('mobile', 'pad.side.black') }));
     const flap = element.querySelector('.flap'), carry = element.querySelector('.carry');
-    const flapText = side === 'WHITE' ? 'Flap ↑' : 'Flap ↓';
-    const carryText = carrier === side ? 'Drop' : 'Pick / drop';
+    const flapText = white ? window.FlappyText.get('mobile', 'pad.flap.white') : window.FlappyText.get('mobile', 'pad.flap.black');
+    const carryText = carrier === side ? window.FlappyText.get('mobile', 'pad.carry.drop') : window.FlappyText.get('mobile', 'pad.carry.pick');
     if (flap.textContent !== flapText) flap.textContent = flapText;
     if (carry.textContent !== carryText) carry.textContent = carryText;
-    const actions = ['move left', 'move right', 'flap', 'dash', carrier === side ? 'drop piece' : 'pick up or drop piece'];
-    element.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-label', `${label} ${actions[i]}`));
+    const actions = [window.FlappyText.get('mobile', 'pad.action.left'), window.FlappyText.get('mobile', 'pad.action.right'),
+      window.FlappyText.get('mobile', 'pad.action.flap'), window.FlappyText.get('mobile', 'pad.action.dash'),
+      carrier === side ? window.FlappyText.get('mobile', 'pad.action.drop') : window.FlappyText.get('mobile', 'pad.action.pick')];
+    element.querySelectorAll('button').forEach((button, i) => {
+      const label = window.FlappyText.get('mobile', 'pad.aria', { player, action: actions[i] });
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+    });
   };
   window.FlappyMobile = {
     bind(key, releaseInput) { sendKey = key; releaseGame = releaseInput; },
@@ -100,8 +115,9 @@
         element.classList.toggle('active', !ended && state.turn === side);
         element.classList.toggle('warning', /^0:/.test(state[side.toLowerCase()]) && Number(state[side.toLowerCase()].slice(2)) <= 30);
       }
-      pad('touch-first', ownSide || firstSide, single ? 'You' : 'Player 1', state.carrier);
-      pad('touch-second', secondSide, 'Player 2', state.carrier);
+      pad('touch-first', ownSide || firstSide, single ? window.FlappyText.get('mobile', 'pad.player.you')
+        : window.FlappyText.get('mobile', 'pad.player.first'), state.carrier);
+      pad('touch-second', secondSide, window.FlappyText.get('mobile', 'pad.player.second'), state.carrier);
       byId('mobile-school-actions').hidden = !state.tutorial;
       text('school-next', state.next || '');
       text('school-retry', state.retry || '');
@@ -130,11 +146,13 @@
       byId('mobile-promotion').hidden = !promotion || single && ownSide !== state.turn;
       byId('mobile-result').hidden = !ended || review || state.complete;
       byId('mobile-complete').hidden = !state.complete;
-      text('mobile-dialog-title', promotion ? 'Choose promotion'
+      text('mobile-dialog-title', promotion ? window.FlappyText.get('mobile', 'dialog.promotion.title')
         : state.tutorial && (state.finished || state.complete) ? state.title : state.result || '');
-      text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? 'Your opponent is choosing a piece.' : 'Your clock is running. Choose your new piece.'
+      text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? window.FlappyText.get('mobile', 'dialog.promotion.waiting')
+          : window.FlappyText.get('mobile', 'dialog.promotion.choose')
           : state.tutorial && (state.finished || state.complete) ? state.instruction + (state.score ? '\n' + state.score.replace(/\n/g, ' · ') : '')
-            : `${state.reason || ''}${state.ownSide ? ' Both players must choose the same rematch option. ' + byId('network-status').textContent : ''}`);
+            : state.ownSide ? window.FlappyText.get('mobile', 'dialog.rematch', { reason: state.reason || '', status: byId('network-status').textContent })
+              : state.reason || '');
     }
   };
 })();

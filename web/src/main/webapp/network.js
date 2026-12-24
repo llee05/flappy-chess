@@ -87,12 +87,12 @@
   function handleMatchData(data) {
     if (ended) return;
     if (typeof data !== 'string' || data.length > 262144) {
-      fail('The other player sent incompatible match data.');
+      fail(window.FlappyText.get('network', 'failure.data'));
       return;
     }
     try {
       const packet = JSON.parse(data);
-      if (packet.type === 'busy') { fail(packet.reason || 'This room already has two players.'); return; }
+      if (packet.type === 'busy') { fail(packet.reason || window.FlappyText.get('network', 'failure.busy')); return; }
       if (packet.type === 'match-start') {
         if (packet.protocol !== PROTOCOL) {
           fail(VERSION_MISMATCH_REASON);
@@ -107,7 +107,7 @@
     } catch { /* The portable protocol decoder reports malformed packets. */ }
     if (receive) receive(data);
     else if (pending.length < 128) pending.push(data);
-    else fail('The match could not synchronize. Please try another room.');
+    else fail(window.FlappyText.get('network', 'failure.sync'));
   }
   function finalizeMatch(candidate, host, quickMatch = false) {
     if (ended || started) return;
@@ -146,16 +146,16 @@
     }
     candidate.on('close', () => {
       if (started && connection === candidate) {
-        fail('Your opponent left or the connection was lost. Return to the lobby to play again.');
+        fail(window.FlappyText.get('network', 'failure.opponent-left'));
       } else if (!ended) {
-        fail('Your friend could not connect. Ask your friend to create another room.');
+        fail(window.FlappyText.get('network', 'failure.friend-connect'));
       }
     });
     candidate.on('error', () => {
       if (started && connection === candidate) {
-        fail('The peer connection failed. Return to the lobby to play again.');
+        fail(window.FlappyText.get('network', 'failure.peer'));
       } else if (!ended) {
-        fail('The peer connection failed. Ask your friend to try another room.');
+        fail(window.FlappyText.get('network', 'failure.peer-room'));
       }
     });
   }
@@ -180,7 +180,7 @@
     const pendingCandidates = new Set();
     slotTimer = setTimeout(() => {
       if (peer === currentPeer && searching && !started) {
-        fail('Could not reach the room service. Please try again shortly.');
+        fail(window.FlappyText.get('network', 'failure.service'));
       }
     }, 15000);
 
@@ -225,7 +225,7 @@
         const reject = () => {
           try {
             candidate.send(JSON.stringify({ type: 'busy', reason: compatible
-              ? 'This room already has two players.' : VERSION_MISMATCH_REASON }));
+              ? window.FlappyText.get('network', 'failure.busy') : VERSION_MISMATCH_REASON }));
           } catch {}
           setTimeout(() => { try { candidate.close(); } catch {} }, 200);
         };
@@ -265,7 +265,7 @@
             for (const other of pendingCandidates) {
               if (other !== candidate) {
                 try {
-                  if (other.open) other.send(JSON.stringify({ type: 'busy', reason: 'This room already has two players.' }));
+                  if (other.open) other.send(JSON.stringify({ type: 'busy', reason: window.FlappyText.get('network', 'failure.busy') }));
                   other.close();
                 } catch {}
               }
@@ -285,7 +285,7 @@
         if (!searching || started || activeCandidate && activeCandidate !== candidate) {
           pendingCandidates.delete(candidate);
           try {
-            candidate.send(JSON.stringify({ type: 'busy', reason: 'This room already has two players.' }));
+            candidate.send(JSON.stringify({ type: 'busy', reason: window.FlappyText.get('network', 'failure.busy') }));
           } catch {}
           setTimeout(() => candidate.close(), 200);
           return;
@@ -313,7 +313,7 @@
         clearTimeout(candidateTimeout);
         pendingCandidates.delete(candidate);
         if (started && connection === candidate) {
-          fail('Your opponent left or the connection was lost. Return to the lobby to play again.');
+          fail(window.FlappyText.get('network', 'failure.opponent-left'));
           return;
         }
         if (activeCandidate === candidate) {
@@ -326,7 +326,7 @@
         clearTimeout(candidateTimeout);
         pendingCandidates.delete(candidate);
         if (started && connection === candidate) {
-          fail('The peer connection failed. Return to the lobby to play again.');
+          fail(window.FlappyText.get('network', 'failure.peer'));
           return;
         }
         if (activeCandidate === candidate) {
@@ -351,7 +351,7 @@
         }, 500);
         return;
       }
-      fail('Could not reach the room service. Please try again shortly.');
+      fail(window.FlappyText.get('network', 'failure.service'));
     });
 
     currentPeer.on('disconnected', () => {
@@ -445,7 +445,7 @@
 
       candidate.on('close', () => {
         if (started && connection === candidate) {
-          fail('Your opponent left or the connection was lost. Return to the lobby to play again.');
+          fail(window.FlappyText.get('network', 'failure.opponent-left'));
           return;
         }
         if (peer === currentPeer && searching && !started) {
@@ -456,7 +456,7 @@
 
       candidate.on('error', () => {
         if (started && connection === candidate) {
-          fail('The peer connection failed. Return to the lobby to play again.');
+          fail(window.FlappyText.get('network', 'failure.peer'));
           return;
         }
         if (peer === currentPeer && searching && !started) {
@@ -479,7 +479,7 @@
         advanceSlot(true);
         return;
       }
-      fail('Could not reach the room service. Please try again shortly.');
+      fail(window.FlappyText.get('network', 'failure.service'));
     });
   }
   async function findMatch() {
@@ -598,22 +598,24 @@
       receive = onMessage;
       closed = onClosed;
       pulse = onPulse;
-      if (ended) { closed('The connection ended while loading. Return to the lobby to retry.'); return; }
+      if (ended) { closed(window.FlappyText.get('network', 'failure.loading')); return; }
       while (pending.length) receive(pending.shift());
       timer = setInterval(() => pulse(), 250);
     },
     send(text) {
       if (!connection?.open || ended) return;
       const buffered = connection.dataChannel?.bufferedAmount || 0;
-      if (buffered > 1048576) { fail('The connection is too slow to keep the match synchronized.'); return; }
+      if (buffered > 1048576) { fail(window.FlappyText.get('network', 'failure.too-slow')); return; }
       if (buffered > 262144 && JSON.parse(text).type === 'state') return;
       try { connection.send(text); }
-      catch { fail('The peer connection closed. Return to the lobby to play again.'); }
+      catch { fail(window.FlappyText.get('network', 'failure.closed')); }
     },
     renderStatus(text, host, playing, side, timeControl) {
       if (ended) return;
-      byId('player-role').textContent = `YOU · ${side === 'WHITE' ? 'WHITE ↓' : 'BLACK ↑'}`;
-      byId('player-role').title = host ? 'You are the room creator' : 'You are the room guest';
+      const role = window.FlappyText.get('network', 'bar.role', { side: side === 'WHITE'
+        ? window.FlappyText.get('network', 'bar.role.white') : window.FlappyText.get('network', 'bar.role.black') });
+      if (byId('player-role').textContent !== role) byId('player-role').textContent = role;
+      byId('player-role').title = host ? window.FlappyText.get('network', 'bar.role.host') : window.FlappyText.get('network', 'bar.role.guest');
       document.body.dataset.side = side;
       if (byId('network-status').textContent !== text) byId('network-status').textContent = text;
       if (playing) {

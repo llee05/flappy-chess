@@ -2,6 +2,7 @@ package com.example.flappychess.controller;
 
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.utils.JsonValue;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.model.Birb;
 import com.example.flappychess.model.ChessGameModel;
 import com.example.flappychess.model.MatchSettings;
@@ -44,6 +45,7 @@ public final class PeerMatch extends InputAdapter {
     private static final int MAX_SCHEDULED_INPUTS = 64;
 
     private final boolean host;
+    private final GameContent text = new GameContent("network");
     private final MatchSeries series = new MatchSeries(MatchSeries.Players.ONLINE);
     private final Consumer<String> send;
     private final LongSupplier time;
@@ -145,7 +147,7 @@ public final class PeerMatch extends InputAdapter {
                 default -> throw new IllegalArgumentException("Unknown message");
             }
         } catch (RuntimeException invalid) {
-            disconnect("Incompatible match data. Both players should reload the game.");
+            disconnect(text.get("failure.incompatible"));
         }
     }
 
@@ -746,7 +748,7 @@ public final class PeerMatch extends InputAdapter {
             send.accept(encode(release));
         }
         if (now - lastHeard > 20_000_000_000L) {
-            disconnect("Connection lost. Return to the lobby to start another match.");
+            disconnect(text.get("failure.lost"));
             return;
         }
         if (now - lastPing >= 2_000_000_000L) {
@@ -890,16 +892,14 @@ public final class PeerMatch extends InputAdapter {
 
     public String status() {
         if (disconnected) return error;
-        if (isInterrupted()) return "Host interrupted. Flight paused."
-                + (session.isTimed() ? " Clocks continue." : "") + " Waiting to resume...";
-        if (!started) return "Waiting for the other player...";
+        if (isInterrupted()) return text.get(session.isTimed() ? "status.interrupted.timed" : "status.interrupted.untimed");
+        if (!started) return text.get("status.waiting");
         if (ownRematch && remoteRematch && ownSwap != remoteSwap) return "Rematch choices differ. R keeps colors; X swaps. Choose the same option.";
         if (ownRematch) return (ownSwap ? "Swap requested." : "Rematch requested.") + " Waiting for the other player...";
         if (remoteRematch) return "Your opponent wants a rematch" + (remoteSwap ? " with colors swapped. Press X to accept." : ". Press R to accept.");
-        String base = "You are " + (host ? "P1 / creator / " : "P2 / guest / ") + GameSession.sideName(getOwnSide())
-                + ". A/D or arrows, Space/Up, E/Enter.";
+        String base = text.format(host ? "status.host" : "status.guest", "side", GameSession.sideName(getOwnSide()));
         if (!session.isGameOver() && getConnectionQuality() == ConnectionQuality.POOR) {
-            return base + " Slow connection (" + effectiveLatencyMillis() + " ms).";
+            return text.format("status.slow", "status", base, "latency", effectiveLatencyMillis());
         }
         return base;
     }
@@ -915,17 +915,15 @@ public final class PeerMatch extends InputAdapter {
     }
 
     public String connectionHealthLabel() {
-        if (disconnected) return "OFFLINE";
-        if (isInterrupted()) return "PAUSED";
-        if (!started) return "CONNECTING";
-        ConnectionQuality quality = getConnectionQuality();
-        long latency = effectiveLatencyMillis();
-        String prefix = switch (quality) {
-            case GOOD -> "GOOD";
-            case FAIR -> "FAIR";
-            case POOR -> "SLOW";
-        };
-        return hasTimingSample ? prefix + " · " + latency + " ms" : prefix;
+        if (disconnected) return text.get("health.offline");
+        if (isInterrupted()) return text.get("health.paused");
+        if (!started) return text.get("health.connecting");
+        String quality = text.get(switch (getConnectionQuality()) {
+            case GOOD -> "health.good";
+            case FAIR -> "health.fair";
+            case POOR -> "health.slow";
+        });
+        return hasTimingSample ? text.format("health.latency", "quality", quality, "latency", effectiveLatencyMillis()) : quality;
     }
 
     private long effectiveLatencyMillis() {

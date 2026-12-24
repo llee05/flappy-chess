@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fixture } from './dom-fixture.mjs';
+import { fixture, contentText } from './dom-fixture.mjs';
 
 async function mobile() {
   const dom = fixture();
@@ -9,6 +9,7 @@ async function mobile() {
     pad.parts = { '.flap': dom.byId(id + '-flap'), '.carry': dom.byId(id + '-carry') };
   }
   const lobby = dom.button('ESCAPE'), sound = dom.button('M'), scoring = dom.button('T'), steering = dom.button('A', true);
+  dom.window.FlappyText = await contentText();
   await dom.run('mobile.js');
   return { ...dom, lobby, sound, scoring, steering };
 }
