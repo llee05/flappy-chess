@@ -113,8 +113,8 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .mobile #mobile-hud > :not(.mobile-clocks):not(.match-actions) { grid-column: 1 / -1; }
 .mobile #board-stage { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; margin-top: 8px; aspect-ratio: 1; }
 .mobile button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.mobile #game-shell button, .mobile #game-shell strong, .mobile #game-shell p, .mobile #game-shell output,
-.mobile #game-shell summary, .mobile #network-interruption, .mobile #network-bar {
+.mobile #game-shell button, .mobile #game-shell strong, .mobile #game-shell p, .mobile #game-shell output, .mobile #game-shell h2,
+.mobile #game-shell summary, .mobile #network-interruption, .mobile #network-bar, .mobile #network-bar button {
   font-family: 'Lobby Pixel', monospace;
 }
 .action-grid button {
