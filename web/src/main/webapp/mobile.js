@@ -35,6 +35,24 @@
   name(byId('touch-controls'), window.FlappyText.get('mobile', 'pads.label'));
   updateLayout();
   media.addEventListener('change', updateLayout);
+
+  // A result or promotion dialog can appear under a finger that was steering or
+  // flapping. Its buttons ignore taps that began before it appeared or that land
+  // within a short guard after it appeared; keyboard activation is unaffected.
+  const DIALOG_GUARD = 450;
+  const pressedAt = new Map();
+  let dialogShownAt = -Infinity;
+  document.addEventListener('pointerdown', event => pressedAt.set(event.pointerId, Date.now()), true);
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, event => setTimeout(() => pressedAt.delete(event.pointerId), 0), true);
+  }
+  byId('mobile-dialog').addEventListener('click', event => {
+    if (event.detail === 0) return;
+    const pressed = event.pointerId === undefined || event.pointerId < 0 ? Date.now() : pressedAt.get(event.pointerId);
+    if (Date.now() - dialogShownAt >= DIALOG_GUARD && pressed !== undefined && pressed >= dialogShownAt) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   window.addEventListener('resize', release);
   window.visualViewport?.addEventListener('resize', release);
   window.addEventListener('blur', release);
@@ -142,6 +160,7 @@
       byId('touch-second').hidden = blocked || single;
       for (const button of document.querySelectorAll('[data-hold]')) button.disabled = blocked;
       const dialog = promotion || state.finished || state.complete || ended && !review;
+      if (dialog && byId('mobile-dialog').hidden) dialogShownAt = Date.now();
       byId('mobile-dialog').hidden = !dialog;
       byId('mobile-promotion').hidden = !promotion || single && ownSide !== state.turn;
       byId('mobile-result').hidden = !ended || review || state.complete;
