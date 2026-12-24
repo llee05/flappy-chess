@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, sleep } from './browser.mjs';
 import { checkHistory } from './history.mjs';
 import { checkSolo } from './solo.mjs';
+import { checkProgress } from './progress.mjs';
 import { checkMobile } from './mobile.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
 
@@ -147,6 +148,7 @@ await withBrowser(async browser => {
   await screenshot('untimed-practice');
   await checkHistory(browser);
   await checkSolo(browser);
+  await checkProgress(browser);
   console.log(`Browser smoke checks passed. Screenshots: ${browser.reports}`);
 });
 
