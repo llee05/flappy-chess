@@ -105,6 +105,8 @@ export async function checkSocial(browser) {
 
   // The phone guest shares without a share sheet or clipboard: the text is shown selected.
   await denyShare(guest);
+  // The result dialog ignores taps during its accidental-touch guard (450 ms of page time).
+  await advance(600);
   await touch.tap('#mobile-share-result');
   await pump(guest, () => guest.evaluate("document.getElementById('share-feedback').textContent === 'Select and copy the result text.'"), 'showing the manual result text');
   const manual = await guest.evaluate("document.getElementById('result-share-text').value");
