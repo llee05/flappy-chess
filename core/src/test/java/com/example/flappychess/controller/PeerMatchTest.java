@@ -1648,4 +1648,56 @@ class PeerMatchTest {
         pair.guest.receive(encode(packet));
         assertTrue(pair.guest.isDisconnected());
     }
+
+    @Test void postgameShowsBothRematchChoicesFromEachPlayersView() {
+        Pair pair = new Pair(new MatchSettings(1000, 0));
+        assertNull(Postgame.of(pair.guest.getSession(), pair.guest.rematch()));
+        pair.advance(61);
+        Postgame host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        Postgame guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertTrue(host.online());
+        assertEquals("Black wins", host.result());
+        assertEquals("White ran out of time", guest.reason());
+        assertEquals("YOU 0-1 OPP", host.score(), "Scores are shown in the viewer's own order");
+        assertEquals("YOU 1-0 OPP", guest.score());
+        assertEquals(Postgame.Choice.NONE, host.own());
+        assertEquals("YOU: DECIDING", host.choiceLabel(true));
+        assertEquals("OPPONENT: DECIDING", guest.choiceLabel(false));
+
+        pair.host.requestRematch(true);
+        pair.flush();
+        host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertEquals(Postgame.Choice.SWAP, host.own());
+        assertTrue(host.waiting());
+        assertEquals("OPPONENT: SWAP COLORS", guest.choiceLabel(false), "The guest sees what the host chose");
+        assertFalse(guest.waiting());
+        assertEquals("Swap requested. Waiting for the other player...", pair.host.status());
+        assertEquals("Your opponent wants a rematch with colors swapped. Press X to accept.", pair.guest.status());
+
+        pair.press(pair.guest, Keys.R);
+        host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertEquals("OPPONENT: PLAY AGAIN", host.choiceLabel(false), "The host sees the guest's different choice");
+        assertEquals("YOU: PLAY AGAIN", guest.choiceLabel(true));
+        assertTrue(host.waiting());
+        assertTrue(guest.waiting());
+        assertTrue(pair.host.getSession().isGameOver(), "Different choices never start a round");
+        assertEquals("Rematch choices differ. R keeps colors; X swaps. Choose the same option.", pair.guest.status());
+
+        pair.press(pair.guest, Keys.X);
+        assertFalse(pair.host.getSession().isGameOver());
+        assertEquals(2, pair.guest.getSession().getSeries().round());
+        assertEquals(new PeerMatch.Rematch(false, false, false, false, false), pair.guest.rematch(),
+                "A new round clears both choices");
+        assertEquals(Side.WHITE, pair.guest.getOwnSide());
+    }
+
+    @Test void rematchStatusKeepsTheShippedWording() {
+        Pair pair = new Pair(new MatchSettings(1000, 0));
+        pair.advance(61);
+        pair.press(pair.guest, Keys.R);
+        assertEquals("Rematch requested. Waiting for the other player...", pair.guest.status());
+        assertEquals("Your opponent wants a rematch. Press R to accept.", pair.host.status());
+    }
 }
