@@ -347,6 +347,41 @@ including the promotion choice. Invalid drops and cancelled pickups add no time.
 Automatic material draws and timeout results use the same possible-mate material
 policy: K+N versus K+N remains playable, while a lone king cannot win on time.
 
+### Progression and bird skins
+
+Each finished scored Flight School drill or course earns a medal for its gravity
+direction: **bronze** for finishing, **silver** for beating the silver time, and
+**gold** for beating the faster gold time with no missed drops or avoidable bumps.
+Medals never go down. The result names the medal earned and the next target.
+
+| Drill | Silver | Gold |
+| --- | --- | --- |
+| Dash timing | 2.50s | 1.50s |
+| Heavy cargo | 10.00s | 6.00s |
+| Bump recovery | 7.00s | 4.00s |
+| Defend the delivery | 5.00s | 3.00s |
+| Combined course | 25.00s | 15.00s |
+
+Gold allows two to three times the fastest clean run a frame-perfect pilot manages,
+and silver allows a comfortable run with time to think. Personal bests saved before
+medals existed count at once: any best is at least bronze, and a best within the
+silver time is silver. Gold needs a recorded clean run.
+
+Achievements unlock optional bird skins: finish the pawn lesson (Scarf), earn any medal
+(Goggles), earn a medal on one drill with both gravities (Feather), finish the scored
+course (Cap), finish it cleanly (Laurel), earn gold on all four drills (Crown), and
+finish an online match (Bowtie). Choose a skin in the browser lobby's **Settings**,
+which also lists your medals and what each locked skin needs. Skins are cosmetic: they
+only change the look of the bird you control (your bird in solo, Flight School and
+online play, and Player 1's bird in local play). They never change physics, hitboxes,
+input or timing, and they are never sent to the other player.
+
+Progress stays on this device, with no account. The browser keeps it in
+`localStorage` (`flappy-chess-progress`, plus `flappy-chess-skin` for the chosen
+skin); the desktop uses the same preferences as the sound setting, where
+`skin.equipped` names a skin. Older personal-best records are never rewritten, and a
+record from a newer version of the game is shown but not changed.
+
 ## Project layout
 
 - `core/src/main/java/com/example/flappychess/model`: tuned bird physics,
