@@ -651,6 +651,12 @@
         byId('challenge')?.focus();
       });
       byId('challenge').addEventListener('click', () => loadPeer().catch(() => {}));
+      // Leaving the queue for a private room never interrupts an opponent who is already being paired.
+      byId('search-invite')?.addEventListener('click', () => {
+        if (!searching || started || ended || byId('cancel-search').disabled) return;
+        this.cancelSearch();
+        connect(true);
+      });
       byId('share-invite')?.addEventListener('click', async () => {
         const link = byId('invite-link');
         const outcome = await window.FlappySocial.share({ title: FlappyText.get('lobby', 'share.invite.title'),

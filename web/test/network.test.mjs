@@ -346,3 +346,25 @@ test('lobby status lines come from the catalog for searching, creating, joining 
   offline.peers[0].emit('error', { type: 'server-error' });
   assert.equal(offline.element('failure-message').textContent, lobby['error.service']);
 });
+
+test('a random search can turn into a friend room in one action', async () => {
+  const { network, element, peers, dataset } = await inviteLobby('idle');
+  await network.findMatch();
+  const searchPeers = peers.length;
+  element('search-invite').listeners.get('click')();
+  assert.equal(element('search-room').hidden, true);
+  assert.equal(dataset.roomState, 'creating');
+  await Promise.resolve();
+  peers[searchPeers].emit('open');
+  assert.equal(dataset.roomState, 'waiting');
+  assert.equal(element('share-room').hidden, false);
+});
+
+test('switching to a friend room waits while an opponent is being paired', async () => {
+  const { network, element, dataset } = await inviteLobby('idle');
+  await network.findMatch();
+  element('cancel-search').disabled = true;
+  element('search-invite').listeners.get('click')();
+  assert.equal(dataset.roomState, 'searching');
+  assert.equal(element('search-room').hidden, false);
+});
