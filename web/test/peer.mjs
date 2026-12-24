@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
+import { checkReliability } from './reliability.mjs';
 
 await withBrowser(async browser => {
   const host = await browser.page();
@@ -203,6 +204,8 @@ await withBrowser(async browser => {
   await guest.evaluate("document.getElementById('leave-room').click()");
   await pumpUntil(guest, "!location.hash && document.getElementById('host')?.disabled === false", 'returning guest to lobby');
   await host.until(() => failure(host), 'notifying host of disconnect');
+  assert.match(await host.evaluate("document.getElementById('failure-message').textContent"), /^Your opponent left the match\./,
+    'Leaving on purpose is named, not reported as a lost connection');
   await host.screenshot('online-disconnected');
   await host.evaluate("document.getElementById('return-lobby').click()");
   await pumpUntil(host, "!document.body?.dataset.game && document.getElementById('host')?.disabled === false", 'returning host to lobby');
@@ -210,5 +213,7 @@ await withBrowser(async browser => {
   await guest.evaluate("document.getElementById('room').value = 'flappychess-' + '0'.repeat(32); document.getElementById('join').click()");
   await pumpUntil(guest, "document.getElementById('connection-failure').hidden === false", 'reporting a nonexistent room');
   assert.match(await guest.evaluate("document.getElementById('failure-message').textContent"), /Room not found/);
+  assert.equal(await guest.evaluate("document.getElementById('failure-title').textContent"), 'COULD NOT CONNECT');
+  await checkReliability(browser);
   console.log(`WebRTC peer checks passed. Screenshots: ${browser.reports}`);
 }, { signaling: true });
