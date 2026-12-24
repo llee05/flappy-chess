@@ -111,8 +111,15 @@ await withBrowser(async browser => {
   await guest.until(async () => (await summary(guest)).lastMove === 'e3', 'synchronizing White move');
   assert.equal((await summary(host)).turn, 'Black');
   assert.equal((await summary(guest)).turn, 'Black');
-  await sleep(2000);
-  assert.equal(await guest.evaluate("document.getElementById('action-feedback').textContent"), '', 'Repeated snapshots must not replay expired feedback');
+  // The callout lasts 1.8 s of rendered frames, which a loaded runner draws
+  // slowly. Wait for it to expire, then keep receiving snapshots for a while:
+  // none of them may bring the old feedback back.
+  const feedback = () => guest.evaluate("document.getElementById('action-feedback').textContent");
+  await guest.until(async () => await feedback() === '', 'expiring the delivery feedback', 15000);
+  for (let i = 0; i < 10; i++) {
+    await sleep(150);
+    assert.equal(await feedback(), '', 'Repeated snapshots must not replay expired feedback');
+  }
 
   // Black is now at the top boundary. Flap to the e7 pawn, pick it up,
   // then flap to e6 using the phone guest's single touch pad.
