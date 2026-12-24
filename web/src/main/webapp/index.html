@@ -188,6 +188,21 @@
           </div>
           <p class="note">Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
         </div>
+        <section id="progress-panel" class="progress-panel" aria-labelledby="progress-title">
+          <h2 id="progress-title" data-text="progress:panel.title"></h2>
+          <p id="progress-counts"></p>
+          <table id="progress-medals">
+            <thead><tr><th scope="col" data-text="progress:panel.drill"></th><th scope="col" data-text="progress:side.WHITE"></th><th scope="col" data-text="progress:side.BLACK"></th></tr></thead>
+            <tbody id="progress-medals-body"></tbody>
+          </table>
+          <p id="progress-rules" class="note" data-text="progress:panel.rules"></p>
+          <p id="progress-readonly" class="note" hidden data-text="progress:panel.readOnly"></p>
+          <fieldset id="skin-picker">
+            <legend data-text="progress:skins.legend"></legend>
+            <div id="skin-choices" class="skin-choices"></div>
+            <p id="skin-equipped" class="note"></p>
+          </fieldset>
+        </section>
       </section>
       <noscript>Enable JavaScript to play Flappy Chess.</noscript>
     </article>
@@ -241,6 +256,7 @@
   <script src="./network.js"></script>
   <script src="./mobile.js"></script>
   <script src="./menu-flights.js"></script>
+  <script src="./progress.js"></script>
   <script src="./game.js" onload="main()"></script>
 </body>
 </html>

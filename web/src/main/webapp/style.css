@@ -479,3 +479,52 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   .mobile #mobile-school-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mobile #mobile-school-actions button { font-size: 10px; padding: 4px; }
 }
+
+/* Progress: Flight School medals, achievements and the cosmetic bird-skin picker (lobby settings). */
+#welcome .progress-panel { grid-column: 1 / -1; min-width: 0; padding-top: 14px; border-top: 2px solid #9fbac8; }
+#welcome .progress-panel h2 { margin: 0 0 6px; color: var(--cream); font: 700 15px/1.3 'Lobby Pixel', monospace; }
+#welcome #progress-counts { margin: 0 0 10px; color: var(--cream); font: 700 12px/1.5 'Lobby Pixel', monospace; }
+#progress-medals { width: 100%; border-collapse: collapse; font: 700 12px/1.3 'Lobby Pixel', monospace; }
+#progress-medals th, #progress-medals td { padding: 6px 8px; border: 2px solid #9fbac8; text-align: left; vertical-align: middle; }
+#progress-medals thead th { color: #20283c; background: #fff1ce; }
+#progress-medals tbody th { color: var(--cream); font-weight: 700; }
+#progress-medals .progress-drill { display: block; }
+#progress-medals .progress-target { display: block; margin-top: 2px; color: #e3e7dc; font-size: 12px; }
+#progress-medals .medal { display: inline-flex; align-items: center; gap: 6px; color: var(--cream); }
+#progress-medals .medal::before { content: ''; width: 12px; height: 12px; flex: none; border: 2px solid #202538; box-shadow: inset -2px -2px 0 #0003; }
+#progress-medals .medal-none { color: #c9d3dc; }
+#progress-medals .medal-none::before { border-style: dashed; border-color: #c9d3dc; box-shadow: none; }
+#progress-medals .medal-bronze::before { background: #b77345; }
+#progress-medals .medal-silver::before { background: #94a3b8; }
+#progress-medals .medal-gold::before { background: #e6a84f; }
+#welcome #skin-picker { margin: 12px 0 0; }
+.skin-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+#welcome .skin-choice {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 2px solid #9fbac8;
+  color: var(--cream);
+  background: #355570;
+  font: 700 12px/1.3 'Lobby Pixel', monospace;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#welcome .skin-choice input { grid-row: 1 / 3; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #e6a84f; }
+#welcome .skin-choice input:focus-visible { outline: 3px solid #efb95b; outline-offset: 2px; }
+#welcome .skin-choice:has(input:checked) { border-color: #fff1ce; box-shadow: inset 0 0 0 2px #e6a84f; }
+#welcome .skin-choice[data-unlocked="false"] { color: #c9d3dc; background: #2f465c; cursor: default; }
+.skin-preview { grid-row: 1 / 3; width: 48px; height: 48px; image-rendering: pixelated; background: #68b5e5; }
+#welcome .skin-choice[data-unlocked="false"] .skin-preview { filter: grayscale(1); opacity: .55; }
+.skin-name { align-self: end; }
+#welcome .skin-state { align-self: start; color: #e3e7dc; font-size: 12px; }
+#welcome .skin-choice[data-unlocked="false"] .skin-state { color: #c9d3dc; }
+@media (max-width: 720px) {
+  .skin-choices { grid-template-columns: 1fr; }
+  #progress-medals th, #progress-medals td { padding: 5px; }
+}

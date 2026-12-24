@@ -63,6 +63,7 @@ final class PeerGame extends ApplicationAdapter {
         // The backend delays initial rendering; start the handshake once the board can be shown.
         match.open();
         match.update(Gdx.graphics.getDeltaTime());
+        WebProgress.online(match, renderer);
         renderer.render(match.getSession());
         WebLauncher.describeFeedback(renderer.feedbackMessage(), renderer.isSoundEnabled());
         WebLauncher.describeHistory(match.getSession(), renderer.getReview());
