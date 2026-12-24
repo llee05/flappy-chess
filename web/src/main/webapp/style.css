@@ -498,3 +498,30 @@ body[data-room-state] #welcome .lobby-details { display: none; }
 #invite-note { margin: 0 0 14px; color: var(--cream); font-size: 13px; }
 #welcome .challenge-back { display: block; width: 45%; min-height: 44px; margin: 12px auto 0; padding: 8px 10px; border: 2px solid #edbd7f; color: #fff1ce; background: #355570; box-shadow: 0 3px 0 #60372f; font: 700 13px/1.1 'Lobby Pixel', monospace; }
 #welcome .challenge-back:hover { background: #426884; }
+#result-share {
+  --shell-top: 0px;
+  --unit: min(100vw / 1600, (100dvh - var(--shell-top)) / 800);
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--shell-top) + (100dvh - var(--shell-top)) / 2 + 200 * var(--unit));
+  left: 50%;
+  display: grid;
+  gap: 6px;
+  width: max(300px, calc(432 * var(--unit)));
+  transform: translateX(-50%);
+  font-family: 'Lobby Pixel', monospace;
+}
+body.online #result-share { --shell-top: 48px; }
+body[data-connection="closed"] #result-share { display: none; }
+.result-share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#result-share button { min-height: 44px; margin: 0; padding: 8px 10px; border: 2px solid #edbd7f; color: #fff1ce; background: #aa4540; box-shadow: 0 3px 0 #60372f; font: 700 13px/1.1 'Lobby Pixel', monospace; touch-action: manipulation; }
+#result-share button:hover { background: #c65b4e; }
+#result-share-text { min-height: 44px; border: 2px solid #af7953; color: #4c2828; background: #fff1ce; font-size: 13px; }
+#share-feedback { margin: 0; padding: 6px 8px; border: 2px solid #46516a; color: #f1dfb3; background: #20283cf5; font-size: 12px; line-height: 1.4; text-align: center; }
+#share-feedback:empty { display: none; }
+.mobile #result-share { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px)); }
+.mobile #result-share .result-share-actions { display: none; }
+#mobile-dialog .result-summary { grid-column: 1 / -1; margin: 0; color: #f1dfb3; font-size: 13px; line-height: 1.5; white-space: pre-line; }
+#mobile-result .share-action { background: #b6c2d0; border-top-color: #e3e7dc; }
+#mobile-result button.chosen { outline: 3px solid #efb95b; outline-offset: 2px; }
+#mobile-result button.requested { box-shadow: inset 0 -5px #78c4d0, 0 4px #171c2c; }

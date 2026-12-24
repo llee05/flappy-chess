@@ -48,7 +48,9 @@
           <button type="button" data-key="B">Bishop</button><button type="button" data-key="N">Knight</button>
         </div>
         <div id="mobile-result" class="action-grid" hidden>
+          <p id="mobile-result-summary" class="result-summary"></p>
           <button type="button" data-key="R">Play again</button><button type="button" data-key="X">Swap colors</button>
+          <button id="mobile-share-result" type="button" class="share-action" data-text="lobby:share.result.button">SHARE RESULT</button><button id="mobile-save-pgn" type="button" class="share-action" data-text="lobby:share.result.pgn">SAVE PGN</button>
         </div>
         <div id="mobile-complete" class="action-grid" hidden>
           <button type="button" data-key="ENTER">Play local</button><button type="button" data-key="R">Repeat lesson</button>
@@ -211,6 +213,16 @@
     <span id="network-status" role="status" aria-live="polite"></span>
     <button id="leave-room" type="button" aria-label="Leave online match and return to lobby">LOBBY</button>
   </aside>
+  <section id="result-share" hidden aria-labelledby="result-share-label">
+    <h2 id="result-share-label" class="sr-only" data-text="lobby:share.result.label">Share this result</h2>
+    <div class="result-share-actions">
+      <button id="share-result" type="button" data-text="lobby:share.result.button">SHARE RESULT</button>
+      <button id="save-pgn" type="button" data-text="lobby:share.result.pgn">SAVE PGN</button>
+    </div>
+    <label class="sr-only" for="result-share-text" data-text="lobby:share.result.textLabel">Result text to copy</label>
+    <input id="result-share-text" type="text" readonly hidden>
+    <p id="share-feedback" role="status" aria-live="polite"></p>
+  </section>
   <output id="match-summary" class="sr-only" aria-live="polite"></output>
   <output id="flight-run-summary" class="sr-only" aria-live="off"></output>
   <output id="lesson-summary" class="sr-only" aria-live="polite"></output>

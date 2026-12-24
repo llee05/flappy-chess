@@ -51,6 +51,7 @@ final class PeerGame extends ApplicationAdapter {
         }, match));
         WebLauncher.catchGameKeys();
         MobileControls.install(match::releaseInput);
+        WebLauncher.bindResult(renderer::getReview);
         PeerNetwork.bind(message -> { match.receive(message); presentNetwork(); },
                 reason -> { match.disconnect(reason); presentNetwork(); },
                 () -> { match.pulse(); presentNetwork(); });
@@ -63,7 +64,9 @@ final class PeerGame extends ApplicationAdapter {
         // The backend delays initial rendering; start the handshake once the board can be shown.
         match.open();
         match.update(Gdx.graphics.getDeltaTime());
+        renderer.setRematch(match.rematch());
         renderer.render(match.getSession());
+        WebLauncher.describeResult(match.getSession(), renderer.getReview(), match.rematch());
         WebLauncher.describeFeedback(renderer.feedbackMessage(), renderer.isSoundEnabled());
         WebLauncher.describeHistory(match.getSession(), renderer.getReview());
         presentNetwork();

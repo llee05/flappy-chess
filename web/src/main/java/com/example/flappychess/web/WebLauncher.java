@@ -9,7 +9,9 @@ import com.example.flappychess.model.SoloSettings;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.ChessEngine;
 import com.example.flappychess.controller.MatchSetup;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.PeerMatch;
+import com.example.flappychess.controller.Postgame;
 import com.example.flappychess.controller.PostgameReview;
 import com.example.flappychess.controller.ProgressStorage;
 import com.example.flappychess.controller.StockfishEngine;
@@ -17,10 +19,15 @@ import com.github.bhlangonijr.chesslib.Piece;
 import com.github.bhlangonijr.chesslib.Side;
 import com.github.xpenatan.gdx.teavm.backends.web.WebApplication;
 import com.github.xpenatan.gdx.teavm.backends.web.WebApplicationConfiguration;
+import java.util.function.Supplier;
 import org.teavm.jso.JSBody;
+import org.teavm.jso.JSFunctor;
+import org.teavm.jso.JSObject;
 import org.teavm.jso.browser.Window;
 
 public final class WebLauncher {
+    @JSFunctor interface Pgn extends JSObject { String run(); }
+
     public static void main(String[] args) {
         ProgressStorage.install(new BrowserProgressStorage());
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
@@ -45,6 +52,7 @@ public final class WebLauncher {
                 game.create();
                 game.setSoundEnabled(soundEnabled());
                 MobileControls.install(game::releaseInput);
+                bindResult(game::getReview);
                 catchGameKeys();
                 describeTimeControl(game.getSession().getSettings().label());
                 ready(tutorial);
@@ -64,6 +72,7 @@ public final class WebLauncher {
                 describeHistory(game.getSession(), game.getReview());
                 describeSeries(game.getSession());
                 describeSolo(game.getSession());
+                describeResult(school == null ? game.getSession() : null, game.getReview(), null);
                 MobileControls.present(game.getSession(), school, game.getMatchSetup(), "");
             }
             @Override public void resize(int width, int height) { game.resize(width, height); }
@@ -129,7 +138,38 @@ public final class WebLauncher {
     @JSBody(params = {"label", "text"}, script = "document.body.dataset.setup = label; const summary = document.getElementById('setup-summary'); if (summary.textContent !== text) summary.textContent = text;")
     private static native void setupSummary(String label, String text);
 
-    static String exportPgn(String pgn) { downloadPgn(pgn); return "PGN downloaded."; }
+    static String exportPgn(String pgn) { downloadPgn(pgn); return new GameContent("lobby").get("share.result.saved"); }
+
+    /** Lets the browser's Save PGN controls export the finished game through the same download interop. */
+    static void bindResult(Supplier<PostgameReview> reviews) {
+        bindPgn(() -> {
+            var record = reviews.get().getRecord();
+            return record == null ? "" : exportPgn(record.pgn());
+        });
+    }
+
+    @JSBody(params = "pgn", script = "if (window.FlappySocial) window.FlappySocial.bind(pgn);")
+    private static native void bindPgn(Pgn pgn);
+
+    /** Publishes the finished round to the browser's result sharing and touch result dialog. */
+    static void describeResult(GameSession game, PostgameReview review, PeerMatch.Rematch rematch) {
+        Postgame post = game == null || !game.isGameOver() ? null
+                : rematch == null ? Postgame.of(game) : Postgame.of(game, rematch);
+        if (post == null) {
+            resultSummary(false, false, "", 0, "", "", 0, "", "", "", false, "", "", "", "");
+            return;
+        }
+        resultSummary(true, review.isActive(), post.players().name(), post.round(), post.result(), post.reason(),
+                post.moves(), post.score(), post.shareScore(), post.line(), post.online(), post.own().name(), post.other().name(),
+                post.online() ? post.choiceLabel(true) : "", post.online() ? post.choiceLabel(false) : "");
+    }
+
+    @JSBody(params = {"ended", "review", "mode", "round", "outcome", "reason", "moves", "score", "shareScore", "line", "online",
+            "own", "other", "ownLabel", "otherLabel"},
+            script = "if (window.FlappySocial) window.FlappySocial.describe({ended: ended, review: review, mode: mode, round: round, outcome: outcome, reason: reason, moves: moves, score: score, shareScore: shareScore, line: line, online: online, own: own, other: other, ownLabel: ownLabel, otherLabel: otherLabel});")
+    private static native void resultSummary(boolean ended, boolean review, String mode, int round, String outcome,
+            String reason, int moves, String score, String shareScore, String line, boolean online, String own, String other,
+            String ownLabel, String otherLabel);
 
     static void describeSeries(GameSession game) {
         var series = game.getSeries();
