@@ -1,9 +1,11 @@
 package com.example.flappychess.web;
 
+import com.example.flappychess.content.ContentScript;
 import com.github.xpenatan.gdx.teavm.backends.shared.config.AssetFileHandle;
 import com.github.xpenatan.gdx.teavm.backends.shared.config.builder.TeaBuilder;
 import com.github.xpenatan.gdx.teavm.backends.web.config.backend.WebBackend;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import org.teavm.vm.TeaVMOptimizationLevel;
 
@@ -17,7 +19,7 @@ public final class BuildWeb {
     private static final List<String> EXCLUDED = List.of(
             "fonts/", "images/background.png", "images/bird.jpeg", "images/wings.png");
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         File output = new File(args[1]);
         WebBackend backend = new WebBackend().setGenerateIndexHtml(false);
         AssetFileHandle assets = new AssetFileHandle(args[0]);
@@ -30,6 +32,8 @@ public final class BuildWeb {
                 .setOptimizationLevel(TeaVMOptimizationLevel.SIMPLE)
                 .setObfuscated(true)
                 .build(output);
+        // Lobby scripts read the same player-facing text catalog as the game.
+        ContentScript.write(new File(args[0]), new File(output, "content.js"));
     }
 
     static boolean preload(String file) {
