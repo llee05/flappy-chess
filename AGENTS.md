@@ -47,8 +47,8 @@ Java packages are under `com.example.flappychess` in `core/src/main/java`:
   an independent board, and physical delivery through normal input, stepped at
   the session's fixed physics rate. `model/SoloSettings` separates eight chess
   levels from three flight reaction speeds; physics stays identical.
-- `controller/FlightSchool`: untimed pawn-delivery lesson and four replayable skill
-  drills using the regular session's input and physics, with both gravity directions.
+- `controller/FlightSchool`: untimed pawn-delivery and chess-moves lessons and four
+  replayable skill drills using the regular session's input and physics, with both gravity directions.
 - `controller/GameFeedback`: bounded, numbered presentation events for local
   and online play; graphics and audio remain in the view layer.
 - `controller/GameRecord` and `PostgameReview`: exact moves, captured pieces,
