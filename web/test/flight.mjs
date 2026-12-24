@@ -286,6 +286,8 @@ export async function checkOnboarding(browser) {
     return rect.width >= 44 && rect.height >= 44 && rect.bottom <= innerHeight;
   })`), true, 'Every next step is a visible 44px touch target');
   await screenshot('onboarding-next-steps-390x844');
+  // The completion dialog ignores taps in its first 450 ms, as a stray flap would land there.
+  await sleep(600);
   // Invite a friend opens the lobby's room panel with Create a room focused.
   await touch.tap('#mobile-complete [data-next-step="friend"]');
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('challenge-panel')?.hidden === false && document.activeElement?.id === 'host'"),
