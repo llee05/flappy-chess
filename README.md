@@ -74,24 +74,34 @@ To play a random opponent online:
 
 1. Open the game and choose **Play** to find a random online match.
 2. Wait in the matchmaking queue while the game claims or joins an open signaling
-   slot, or choose **Cancel search** to return to the lobby.
+   slot, or choose **Cancel search** to return to the lobby. **Invite a friend
+   instead** leaves the queue and creates a private room in one step.
 3. When two players are paired, either player may be assigned White (host) or
    Black (guest) with a standard five-minute clock and no increment; the clock
    starts when both boards are ready.
 
 To play a friend with a private invite link:
 
-1. Open the game, choose **Challenge a Friend**, then **Create a room**.
-2. Choose **Copy room link** and send the link to your friend. Keep the page open.
-3. Your friend opens the link and chooses **Join friend**. The creator plays
+1. Open the game, choose **Challenge a Friend**, then **Create a room**. The room
+   card shows your clock and each waiting state: waiting for your friend, friend
+   connecting, and both players ready.
+2. Choose **Share invite** to send the invite through your device's share sheet.
+   Without one, the invite text and link are copied; without clipboard
+   permission, the link is selected for copying by hand. **Copy room link**
+   copies only the link. Keep the page open.
+3. Your friend opens the link and taps **Join friend** on the invitation card;
+   **Not now** returns to the full lobby. The join field also accepts a bare room
+   code, any invite link, or a pasted invite message. The creator plays
    White and the guest plays Black in round one; the clock starts when both boards are ready.
 
 Online, either keyboard layout controls your own bird: A/D or Left/Right,
 Space or Up, S or Down to dash, and E or Enter. Your opponent controls their own bird. Chess moves,
 legal targets, carried pieces, promotion, clocks, and results synchronize from
-the host. After game over, both players choose **R / Again** to keep colors or
-**X / Swap** to exchange colors. Both must choose the same option to start the
-next round. Scores follow players: one point for a win, half a point for a draw.
+the host. After game over, the result screen shows the result, its reason, the
+move count, the series score from your side, and both players' rematch choices.
+Both players choose **R / Again** to keep colors or **X / Swap** to exchange
+colors, and each sees what the other chose. Both must choose the same option to
+start the next round. Scores follow players: one point for a win, half a point for a draw.
 Local series use the same choices; Player 1 keeps A/D, Space, S, E even when Black,
 and Player 2 keeps the arrow keys and Enter. Disconnection freezes
 the match and offers a return to the lobby. There is no match recovery or host
@@ -308,7 +318,13 @@ review, and export shortcuts are unavailable during play. Board feedback remains
 
 The previous move's origin and destination stay highlighted on the board. Move,
 capture, and PGN data are still recorded by the game, but the HUD
-does not expose the move log, review, or export actions.
+does not expose the move log or review actions.
+
+Every finished browser round shows the result, its reason, the move count and the
+series score. **Play again** and **Swap colors** start the next round, **Share
+result** shares a plain-text summary with a link to the game (through the share
+sheet, the clipboard, or selected text), and **Save PGN** downloads the game.
+Shared results never include room codes or names.
 
 Dash bursts horizontally for ten physics steps, with a 1.8-second cooldown from activation.
 Hold a direction to choose it, or dash in your current travel/facing direction.
