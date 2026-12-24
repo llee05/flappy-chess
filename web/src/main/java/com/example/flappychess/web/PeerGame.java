@@ -83,7 +83,7 @@ final class PeerGame extends ApplicationAdapter {
                 match.getSession().getSettings().label());
         PeerNetwork.health(match.connectionHealthLabel(), match.getConnectionQuality().name().toLowerCase(),
                 (int) match.getRttMillis(), (int) match.getStateAgeMillis());
-        PeerNetwork.interruption(match.isInterrupted() && !match.isDisconnected() ? match.status() : "");
+        PeerNetwork.interruption(match.notice());
         if (match.isDisconnected() && !reportedDisconnect) {
             reportedDisconnect = true;
             PeerNetwork.fail(match.status());

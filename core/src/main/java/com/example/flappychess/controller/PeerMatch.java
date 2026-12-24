@@ -43,6 +43,11 @@ public final class PeerMatch extends InputAdapter {
     // guest reported between consecutive commands; it never runs before it arrives.
     private static final long MAX_COMMAND_DELAY = 250_000_000L;
     private static final int MAX_SCHEDULED_INPUTS = 64;
+    // Heartbeats arrive every two seconds, so a longer silence means at least one went missing.
+    private static final long UNSTABLE_SILENCE = 4_000_000_000L;
+    private static final long HEARTBEAT_TIMEOUT = 20_000_000_000L;
+    // This device's own timers stopped for this long: the browser froze or suspended the page.
+    private static final long LOCAL_SUSPENSION = 10_000_000_000L;
 
     private final boolean host;
     private final GameContent text = new GameContent("network");
@@ -65,7 +70,8 @@ public final class PeerMatch extends InputAdapter {
     private long lastHeard, lastPing, lastSnapshot;
     private long simulatedAt, lastStateAt, interruptedUntil;
     private int simulationGeneration;
-    private boolean remoteInterrupted, staleHost;
+    private boolean remoteInterrupted, staleHost, remoteAway;
+    private long lastPulseAt = -1;
     private long timeOrigin;
     private boolean timeOriginInitialized;
     private long lastRemoteSentAt = -1;
@@ -133,6 +139,8 @@ public final class PeerMatch extends InputAdapter {
                     send.accept(encode(timedPacket("pong")));
                 }
                 case "pong" -> observePacketTiming(value);
+                // Sent by the browser shell, also before the game loads, so it carries no timing.
+                case "presence" -> remoteAway = bool(value, "hidden");
                 case "state" -> { if (!host) receiveState(value); }
                 case "input", "release" -> { if (host && started) receiveInput(value); }
                 case "rematch" -> {
@@ -747,8 +755,11 @@ public final class PeerMatch extends InputAdapter {
             recordLocalInput(null, false);
             send.accept(encode(release));
         }
-        if (now - lastHeard > 20_000_000_000L) {
-            disconnect(text.get("failure.lost"));
+        boolean suspended = lastPulseAt >= 0 && now - lastPulseAt > LOCAL_SUSPENSION;
+        lastPulseAt = now;
+        if (now - lastHeard > HEARTBEAT_TIMEOUT) {
+            // Name the likely cause: this page stopped running, or the opponent's did after leaving it.
+            disconnect(text.get(suspended ? "failure.suspended" : remoteAway ? "failure.away" : "failure.lost"));
             return;
         }
         if (now - lastPing >= 2_000_000_000L) {
@@ -905,7 +916,7 @@ public final class PeerMatch extends InputAdapter {
     }
 
     public ConnectionQuality getConnectionQuality() {
-        if (disconnected || isInterrupted()) return ConnectionQuality.POOR;
+        if (disconnected || isInterrupted() || isUnstable()) return ConnectionQuality.POOR;
         long rttMillis = getRttMillis();
         long ageMillis = getStateAgeMillis();
         long sinceLastStateMillis = !host && started ? Math.max(0L, (time.getAsLong() - lastStateAt) / 1_000_000L) : 0L;
@@ -917,6 +928,8 @@ public final class PeerMatch extends InputAdapter {
     public String connectionHealthLabel() {
         if (disconnected) return text.get("health.offline");
         if (isInterrupted()) return text.get("health.paused");
+        if (isUnstable()) return text.get("health.unstable");
+        if (remoteAway) return text.get("health.away");
         if (!started) return text.get("health.connecting");
         String quality = text.get(switch (getConnectionQuality()) {
             case GOOD -> "health.good";
@@ -925,6 +938,34 @@ public final class PeerMatch extends InputAdapter {
         });
         return hasTimingSample ? text.format("health.latency", "quality", quality, "latency", effectiveLatencyMillis()) : quality;
     }
+
+    /**
+     * Board notice for a connection problem that has not ended the match yet, or empty.
+     * Silence warns before the heartbeat timeout; an interruption pauses flight.
+     */
+    public String notice() {
+        if (disconnected) return "";
+        if (isUnstable()) {
+            long seconds = getSilenceMillis() / 1000;
+            return text.format(remoteAway ? "notice.unstable.away" : "notice.unstable",
+                    "seconds", seconds, "limit", HEARTBEAT_TIMEOUT / 1_000_000_000L);
+        }
+        if (isInterrupted()) return status();
+        if (remoteAway) return text.get(started ? "notice.away" : "notice.away.waiting");
+        return "";
+    }
+
+    /** Time since anything arrived from the other player, once the handshake has begun. */
+    public long getSilenceMillis() {
+        return opened && !disconnected ? Math.max(0L, (time.getAsLong() - lastHeard) / 1_000_000L) : 0L;
+    }
+
+    public boolean isUnstable() {
+        return opened && !disconnected && time.getAsLong() - lastHeard >= UNSTABLE_SILENCE;
+    }
+
+    /** The other player reported that their game is in a background tab or app. */
+    public boolean isRemoteAway() { return remoteAway && !disconnected; }
 
     private long effectiveLatencyMillis() {
         return Math.max(getRttMillis(), getStateAgeMillis() * 2);
