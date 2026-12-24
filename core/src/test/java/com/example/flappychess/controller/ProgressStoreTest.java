@@ -44,8 +44,9 @@ class ProgressStoreTest {
                 "GOLD_SET", "ONLINE_MATCH"), names(Achievement.values()));
         assertEquals(List.of("CLASSIC", "SCARF", "GOGGLES", "FEATHER", "CAP", "LAUREL", "CROWN", "BOWTIE"),
                 names(BirdSkin.values()));
+        // New unscored lessons are appended; the existing six stay first and unchanged.
         assertEquals(List.of("DELIVERIES", "DASH", "WEIGHT", "RECOVERY", "DEFEND", "COURSE"),
-                names(FlightSchool.Drill.values()));
+                names(FlightSchool.Drill.values()).subList(0, 6));
     }
 
     private static List<String> names(Enum<?>[] values) { return Arrays.stream(values).map(Enum::name).toList(); }
@@ -64,8 +65,8 @@ class ProgressStoreTest {
 
     @Test void targetsCoverEveryScoredDrillAndGoldNeedsACleanFastRun() {
         for (FlightSchool.Drill drill : FlightSchool.Drill.values()) {
-            assertEquals(drill != DELIVERIES, FlightTargets.hasMedals(drill), drill.name());
-            if (drill == DELIVERIES) continue;
+            assertEquals(Set.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE).contains(drill), FlightTargets.hasMedals(drill), drill.name());
+            if (!FlightTargets.hasMedals(drill)) continue;
             long silver = FlightTargets.silverMillis(drill), gold = FlightTargets.goldMillis(drill);
             assertTrue(0 < gold && gold < silver, drill.name());
             assertEquals(Medal.GOLD, FlightTargets.medalFor(drill, gold, true));

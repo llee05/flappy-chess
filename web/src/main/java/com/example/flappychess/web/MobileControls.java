@@ -29,6 +29,7 @@ final class MobileControls {
                 case "Q" -> Keys.Q; case "R" -> Keys.R; case "B" -> Keys.B; case "N" -> Keys.N;
                 case "T" -> Keys.T; case "X" -> Keys.X; case "F" -> Keys.F; case "TAB" -> Keys.TAB;
                 case "ESCAPE" -> Keys.ESCAPE; case "M" -> Keys.M;
+                case "C" -> Keys.C; case "I" -> Keys.I; // Flight School next steps: computer, invite.
                 default -> Keys.UNKNOWN;
             };
             if (key == Keys.UNKNOWN || Gdx.input.getInputProcessor() == null) return;
@@ -68,7 +69,12 @@ final class MobileControls {
                 school == null ? "" : school.scoringAction(true), school == null ? "" : school.scoreSummary(true),
                 school == null || !school.canScore() ? "" : school.text("score.rules"),
                 school == null ? "" : school.text("score.help"));
+        showMatchSteps(school != null && school.offersMatchSteps());
     }
+
+    /** Finished lessons add the computer and friend next steps to the completion dialog. */
+    @JSBody(params = "show", script = "document.querySelectorAll('#mobile-complete [data-next-step]').forEach(function (button) { if (button.hidden === show) button.hidden = !show; });")
+    private static native void showMatchSteps(boolean show);
 
     private static String clock(GameSession game, Side side) {
         if (!game.isTimed()) {

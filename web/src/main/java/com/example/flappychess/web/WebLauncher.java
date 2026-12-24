@@ -8,6 +8,7 @@ import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.ChessEngine;
+import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
 import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.PeerMatch;
@@ -28,11 +29,20 @@ import org.teavm.jso.browser.Window;
 public final class WebLauncher {
     @JSFunctor interface Pgn extends JSObject { String run(); }
 
+    /** Read once the game's files are available; static initializers run before libGDX starts. */
+    private static GameContent onboardingText;
+
+    private static String onboardingText(String key) {
+        if (onboardingText == null) onboardingText = new GameContent("onboarding");
+        return onboardingText.get(key);
+    }
+
     public static void main(String[] args) {
         ProgressStorage.install(new BrowserProgressStorage());
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
         Window.current().getDocument().getElementById("tutorial").addEventListener("click", event -> start(true));
         Window.current().getDocument().getElementById("level-panel").addEventListener("flappy-solo-start", event -> start(false, true));
+        Window.current().getDocument().getElementById("onboarding-moves").addEventListener("click", event -> startLesson(FlightSchool.Drill.MOVES));
         PeerNetwork.install(WebLauncher::startPeer, PeerMatch.protocolVersion());
         enablePlay();
     }
@@ -40,6 +50,23 @@ public final class WebLauncher {
     private static void start(boolean tutorial) {
         start(tutorial, false);
     }
+
+    /** Flight School lesson opened directly from the lobby, such as how chess pieces move. */
+    private static FlightSchool.Drill pendingLesson;
+
+    private static void startLesson(FlightSchool.Drill lesson) {
+        pendingLesson = lesson;
+        start(true);
+    }
+
+    /** A finished lesson's computer or friend match starts from the lobby's own controls after it reloads. */
+    private static void routeFromSchool(FlappyChessGame.NextStep step) {
+        requestLobbyStep(step.name());
+        leaveGame();
+    }
+
+    @JSBody(params = "step", script = "if (window.FlappyOnboarding) window.FlappyOnboarding.request(step);")
+    private static native void requestLobbyStep(String step);
 
     private static void start(boolean tutorial, boolean solo) {
         showLoading();
@@ -50,6 +77,12 @@ public final class WebLauncher {
         launch(new ApplicationAdapter() {
             @Override public void create() {
                 game.create();
+                if (tutorial) {
+                    game.setLobbyRoute(WebLauncher::routeFromSchool);
+                    FlightSchool.Drill lesson = pendingLesson;
+                    pendingLesson = null;
+                    if (lesson != null) game.getFlightSchool().select(lesson);
+                }
                 game.setSoundEnabled(soundEnabled());
                 MobileControls.install(game::releaseInput);
                 bindResult(game::getReview);
@@ -64,7 +97,8 @@ public final class WebLauncher {
                 game.render();
                 var school = game.getFlightSchool();
                 describeLesson(school == null ? "" : school.getStage().name(),
-                        school == null ? "" : school.title() + ". " + school.instruction() + (school.isFinished() ? " " + school.scoreSummary() : ""));
+                        school == null ? "" : school.title() + ". " + school.instruction() + (school.isFinished() ? " " + school.scoreSummary() : "")
+                                + (school != null && school.offersMatchSteps() ? " " + onboardingText("next.summary") : ""));
                 describeRun(school == null ? "" : school.scoreSummary());
                 describeFeedback(game.feedbackMessage(), game.isSoundEnabled());
                 describeTimeControl(game.getSession().getSettings().label());

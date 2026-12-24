@@ -257,4 +257,28 @@ class FlightDrillsTest {
             assertTrue(bird(school).getX() >= 275 && bird(school).getX() < 283);
         }
     }
+
+    @ParameterizedTest @EnumSource(Side.class)
+    void movesLessonIsFlownWithNormalPhysicsForEveryPiece(Side side) {
+        FlightSchool school = school(MOVES, side);
+        for (int leg = 0; leg < 6; leg++) {
+            assertEquals(leg, school.getPieceLeg());
+            Square origin = school.target();
+            deliver(school, origin);
+            assertEquals(side, school.getSession().getCarrier(), "picked up the " + school.getStage());
+            // The nearest legal square, reached by real flaps and steering through the session.
+            Square target = school.getSession().getBoardView().getLegalTargets().stream()
+                    .min(java.util.Comparator.comparingInt(square -> Math.abs(square.getFile().ordinal() - origin.getFile().ordinal())
+                            + Math.abs(square.getRank().ordinal() - origin.getRank().ordinal())))
+                    .orElseThrow();
+            GameSession before = school.getSession();
+            fly(school, target);
+            press(school, Keys.ENTER);
+            if (leg < 5) assertNotSame(before, school.getSession(), school.title());
+        }
+        assertTrue(school.isComplete());
+        assertFalse(school.getSession().isTimed());
+        assertFrozen(school);
+        assertFreshRetry(school, MOVE_PAWN);
+    }
 }

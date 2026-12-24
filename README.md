@@ -277,12 +277,23 @@ in [`web/src/main/webapp/stockfish/README.md`](web/src/main/webapp/stockfish/REA
 Choose **Flight School** in the browser for an untimed lesson. Fly to White's E2 pawn, pick it up, and
 deliver it to E3 or E4, then practice Black's reversed gravity with D7 to D6 or
 D5. The lesson highlights the target pawn and allows retries and cancelled
-pickups. After both deliveries, **Enter** or **Play local** starts a regular
-match; **R** repeats the lesson.
+pickups. After both deliveries, the lesson offers a first real match:
+**Enter** or **Play local** starts a regular local match, **C** or **Computer (easy)**
+opens a solo match against the easiest chess and flying levels, and **I** or
+**Invite a friend** returns to the lobby with **Create a room** ready. The computer
+and friend matches start from the lobby's own controls, and the easy choice is not
+saved over your solo settings. **R** repeats the lesson.
+
+Until the pawn lesson is recorded as finished (the `FIRST_FLIGHT` achievement in
+the local progress record), the lobby shows a short **New to Flappy Chess?** card
+with **Start Flight School** and the controls for the input you are using. It is
+never a modal, and every mode stays one tap away. Returning players see only the
+**How chess pieces move** link, which opens the chess moves lesson below.
 
 Flight School also has four independent skill drills. **Tab / Next drill** cycles
-between the pawn lesson, dash timing, heavy cargo, bump recovery, and defending a
-delivery. **1–5** select them directly on a keyboard. **R / Retry** instantly resets
+between the pawn lesson, dash timing, heavy cargo, bump recovery, defending a
+delivery, the combined course, and the chess moves lesson. **1–7** select them
+directly on a keyboard. **R / Retry** instantly resets
 the current exercise, including after a missed target or a ram. **F / Flip gravity**
 restarts a drill with the other bird. Either keyboard layout controls the training
 bird; touch drills use one control pad. The pawn lesson keeps its two-player controls.
@@ -290,7 +301,8 @@ bird; touch drills use one control pad. The pawn lesson keeps its two-player con
 - **Dash timing:** cross the highlighted D1 (White) or D8 (Black) square during an
   active dash. Crossing without a dash, or passing the target, ends the attempt.
 - **Heavy cargo:** pick up the rook at D2 / D7 and legally deliver it to F2 / F7,
-  then repeat with a queen. Both use their normal match weight and flap strength.
+  then repeat with a queen. Both use their normal match weight and flap strength;
+  the instructions compare a light pawn with a heavy queen.
 - **Bump recovery:** a real ram knocks the carried pawn back to D2 / D7. Recover
   after the stun, pick it up again, and deliver to D3 / D6.
 - **Defend the delivery:** keep the pawn carried, evade the incoming leftward ram,
@@ -309,6 +321,14 @@ is also free; other impacts count. Mistakes do not add artificial seconds.
 rook and queen, recovery, then defend. Each leg starts automatically and keeps
 the same gravity direction. In scored mode its timer and counts carry across all
 four legs; **R / Retry** restarts the whole course with one press or tap.
+
+**7** or **Next drill** after the course selects the unscored **chess moves**
+lesson for players new to chess: one legal move each with a pawn, knight, bishop,
+rook, queen and king. The instruction explains how the piece moves; pick it up
+and the board's legal-target diamonds (and red corners for captures) show every
+square chesslib allows. Illegal drops keep the piece carried, and each legal move
+starts the next piece. **F** flips it to Black's side and gravity, and **R**
+starts again from the pawn. Experienced players can skip it entirely.
 
 The fastest successful scored run is saved locally for each drill/course and
 gravity direction, separately from other exercises. Failed and practice runs do

@@ -15,10 +15,18 @@ import com.example.flappychess.controller.LocalMatch;
 import com.example.flappychess.controller.PostgameReview;
 import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
+import com.github.bhlangonijr.chesslib.Side;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import com.example.flappychess.view.GameRenderer;
 
 public final class FlappyChessGame extends ApplicationAdapter {
+    /** Where a finished Flight School lesson leads: a local match, the computer at an easy level, or a friend. */
+    public enum NextStep { LOCAL, COMPUTER, FRIEND }
+    /** The easy computer match offered after a lesson: the weakest chess level and the slowest flying. */
+    public static final SoloSettings EASY_COMPUTER = new SoloSettings(Side.WHITE, SoloSettings.ChessLevel.EGG,
+            SoloSettings.Level.EASY);
+
     private final boolean smokeTest;
     private final Runnable exitAction;
     private final boolean startInSchool;
@@ -34,6 +42,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private final MatchSetupInput setupInput = new MatchSetupInput(() -> setup, this::startConfiguredMatch);
     private boolean waitingToStart;
     private final Function<String, String> pgnExporter;
+    private Consumer<NextStep> lobbyRoute;
 
     public FlappyChessGame() { this(false); }
     public FlappyChessGame(boolean smokeTest) {
@@ -75,6 +84,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
 
     @Override public void create() {
         renderer = new GameRenderer();
+        renderer.setInviteAvailable(lobbyRoute != null);
         restart(startInSchool);
         if (waitingToStart) setup = new MatchSetup(settings, solo);
     }
@@ -99,12 +109,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
                 if (key == Keys.ESCAPE) { exitAction.run(); return true; }
                 if (key == Keys.M) { renderer.toggleSound(); return true; }
                 if (setupInput.keyDown(key)) return true;
-                if (school != null) {
-                    if (school.isComplete() && key == Keys.ENTER) restart(false);
-                    else school.keyDown(key);
-                    if (school != null) session = school.getSession();
-                    return true;
-                }
+                if (school != null) { schoolKey(key); return true; }
                 if ((key == Keys.R || key == Keys.X) && session.isGameOver()) { rematch(key == Keys.X); return true; }
                 return false;
             }
@@ -129,7 +134,7 @@ public final class FlappyChessGame extends ApplicationAdapter {
                 }
                 if (school != null) {
                     int key = renderer.schoolKeyAt(point);
-                    if (key != Keys.UNKNOWN) { school.keyDown(key); session = school.getSession(); return true; }
+                    if (key != Keys.UNKNOWN) { schoolKey(key); return true; }
                 }
                 if (!session.isGameOver() && session.getChess().hasPendingPromotion()) {
                     int key = GameRenderer.promotionKeyAt(point);
@@ -147,6 +152,36 @@ public final class FlappyChessGame extends ApplicationAdapter {
                 return false;
             }
         }, school == null ? match : school));
+    }
+
+    /** Keyboard and pointer share one path, so every next step is reachable with either. */
+    private void schoolKey(int key) {
+        if (school.isComplete() && key == Keys.ENTER) restart(false);
+        else if (school.offersMatchSteps() && key == Keys.C) nextStep(NextStep.COMPUTER);
+        else if (school.offersMatchSteps() && key == Keys.I && lobbyRoute != null) nextStep(NextStep.FRIEND);
+        else school.keyDown(key);
+        if (school != null) session = school.getSession();
+    }
+
+    /**
+     * Leaves a finished lesson for a real match. With a lobby route (the browser), the computer and friend
+     * matches start from the lobby's own launch paths; without one, the computer match starts here.
+     */
+    public void nextStep(NextStep step) {
+        if (step == NextStep.LOCAL) { restart(false); return; }
+        if (lobbyRoute != null) {
+            if (session != null) session.releaseInput();
+            lobbyRoute.accept(step);
+        } else if (step == NextStep.COMPUTER) {
+            solo = EASY_COMPUTER;
+            restart(false);
+        }
+    }
+
+    /** Lets finished lessons hand computer and friend matches back to the browser lobby. */
+    public void setLobbyRoute(Consumer<NextStep> route) {
+        lobbyRoute = route;
+        if (renderer != null) renderer.setInviteAvailable(route != null);
     }
 
     @Override public void render() {

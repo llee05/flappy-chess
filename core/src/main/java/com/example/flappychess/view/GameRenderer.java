@@ -15,6 +15,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
@@ -88,6 +89,8 @@ public final class GameRenderer implements Disposable {
     private ChessBoardView displayBoard;
     private boolean boardOnly;
     private boolean reducedMotion;
+    private boolean inviteAvailable;
+    private final GameContent onboarding = new GameContent("onboarding");
 
     public GameRenderer() { this(false); }
 
@@ -115,6 +118,8 @@ public final class GameRenderer implements Disposable {
         this.reducedMotion = reducedMotion;
         feedback.setReducedMotion(reducedMotion);
     }
+    /** Whether a finished lesson can offer a friend match; only the browser lobby has online rooms. */
+    public void setInviteAvailable(boolean available) { inviteAvailable = available; }
     public Vector2 unproject(int x, int y) { return viewport.unproject(new Vector2(x, y)); }
     public void toggleSound() { feedback.toggleSound(); }
     public void setSoundEnabled(boolean enabled) { feedback.setSoundEnabled(enabled); }
@@ -149,9 +154,15 @@ public final class GameRenderer implements Disposable {
         if (school == null) return Keys.UNKNOWN;
         if (inside(point, 172, 112, 224, 28)) return Keys.TAB;
         if (inside(point, 172, 80, 224, 28)) return Keys.R;
-        if (school.canScore() && inside(point, 172, 48, 224, 28)) return Keys.F;
+        if (school.getDrill() != FlightSchool.Drill.DELIVERIES && inside(point, 172, 48, 224, 28)) return Keys.F;
         if (school.canScore() && inside(point, 172, 16, 224, 28)) return Keys.T;
-        if (school.isFinished()) {
+        if (school.offersMatchSteps()) {
+            if (inviteAvailable && inside(point, 580, 408, 440, 56)) return Keys.I;
+            if (inside(point, 580, 336, 440, 56)) return Keys.C;
+            if (inside(point, 580, 256, 440, 64)) return Keys.ENTER;
+            if (inside(point, 584, 172, 208, 48)) return Keys.R;
+            if (inside(point, 808, 172, 208, 48)) return Keys.TAB;
+        } else if (school.isFinished()) {
             if (inside(point, 584, 340, 208, 50)) return Keys.R;
             if (inside(point, 808, 340, 208, 50)) return Keys.TAB;
         }
@@ -310,7 +321,7 @@ public final class GameRenderer implements Disposable {
             stepped(172, 80, 224, 28, CARD, GOLD);
             if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
                 stepped(172, 48, 224, 28, CARD, GOLD);
-                stepped(172, 16, 224, 28, CARD, GOLD);
+                if (school.canScore()) stepped(172, 16, 224, 28, CARD, GOLD);
                 stepped(1212, 196, 224, 160, PANEL, GOLD);
             }
         }
@@ -569,6 +580,7 @@ public final class GameRenderer implements Disposable {
     }
 
     private void schoolOverlay() {
+        if (school.offersMatchSteps()) { matchStepsOverlay(); return; }
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
         stepped(532, 216, 536, school.isScored() ? 520 : 368, PANEL, EDGE);
@@ -591,6 +603,36 @@ public final class GameRenderer implements Disposable {
         centered(school.text("nav.next"), 912, 372, 2, INK);
         if (school.isComplete()) centered(school.text("nav.play"), 800, 298, 2, INK);
         batch.end();
+    }
+
+    /** A finished lesson: real-match next steps first, then repeating or choosing another drill. */
+    private void matchStepsOverlay() {
+        beginShapes();
+        rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
+        stepped(532, 148, 536, 500, PANEL, EDGE);
+        outline(544, 160, 512, 476, 2, CARD);
+        if (inviteAvailable) stepped(580, 408, 440, 56, BLUE, INK);
+        stepped(580, 336, 440, 56, BLUE, INK);
+        stepped(580, 256, 440, 64, MINT, INK);
+        stepped(584, 172, 208, 48, CARD, EDGE);
+        stepped(808, 172, 208, 48, CARD, EDGE);
+        shapes.end();
+        batch.begin();
+        centered(school.title(), 800, 612, 2, GOLD);
+        lessonText(school.instruction(), 572, CREAM, 564, 34);
+        centered(onboarding.get("next.heading"), 800, 500, 2, MUTED);
+        if (inviteAvailable) matchStep("next.key.friend", onboarding.get("next.friend"), 408, 56);
+        matchStep("next.key.computer", onboarding.get("next.computer"), 336, 56);
+        matchStep("next.key.local", school.text("nav.play"), 256, 64);
+        centered(school.text("nav.retry"), 688, 203, 2, CREAM);
+        centered(school.text("nav.next"), 912, 203, 2, CREAM);
+        batch.end();
+    }
+
+    private void matchStep(String keyLabel, String label, float y, float height) {
+        float top = y + height / 2 + 7;
+        text(onboarding.get(keyLabel), 596, top, 2, PANEL);
+        centered(label, 820, top, 2, INK);
     }
 
     private void overlay(GameSession game) {
