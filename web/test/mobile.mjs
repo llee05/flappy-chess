@@ -174,6 +174,14 @@ async function checkTouchLesson(browser) {
       && rect.width > 0 && rect.height > 0 && rect.bottom <= innerHeight;
   })()`), true, 'Lesson instructions must be visible outside the board');
   assert.match(await evaluate("document.getElementById('mobile-lesson-instruction').textContent"), /arrows.*Flap/);
+  // Fly on the portrait phone the lesson started on. touchBird finds the bird
+  // by its exact highlight color, which a landscape board only a few hundred
+  // pixels tall can blend away, so leaving the last landscape size in place
+  // made the delivery flights time out on slower runners.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await until(() => evaluate(`Math.abs(document.getElementById('canvas').width - document.getElementById('canvas').getBoundingClientRect().width) < 1
+    && document.getElementById('canvas').getBoundingClientRect().width >= 380`), 'restoring the portrait touch lesson');
+  await mobileLayoutFits(evaluate);
 
   assert.match(await evaluate("document.getElementById('lesson-summary').textContent"), /A \/ D steer.*SPACE/);
   assert.equal(await evaluate("document.getElementById('white-time').textContent"), 'Untimed');
