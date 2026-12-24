@@ -56,6 +56,17 @@
       }
     });
   }
+  // Flight School next steps: a finished lesson can lead to the computer or a friend (Worker 2).
+  for (const [key, label] of [['C', window.FlappyText?.get('onboarding', 'next.computer.touch')],
+    ['I', window.FlappyText?.get('onboarding', 'next.friend.touch')]]) {
+    const step = document.createElement('button');
+    step.type = 'button';
+    step.dataset.key = key;
+    step.dataset.nextStep = key === 'C' ? 'computer' : 'friend';
+    step.textContent = label || '';
+    step.hidden = true;
+    byId('mobile-complete').append(step);
+  }
   for (const button of document.querySelectorAll('[data-key]')) {
     button.addEventListener('click', () => {
       if (button.disabled) return;

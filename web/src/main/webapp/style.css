@@ -479,3 +479,6 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   .mobile #mobile-school-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mobile #mobile-school-actions button { font-size: 10px; padding: 4px; }
 }
+/* Finished-lesson next steps lead the touch completion dialog. */
+#mobile-complete [data-next-step] { order: -1; }
+#mobile-complete [data-next-step][hidden] { display: none; }

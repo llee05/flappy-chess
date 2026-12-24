@@ -21,6 +21,14 @@ import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Window;
 
 public final class WebLauncher {
+    /** Read once the game's files are available; static initializers run before libGDX starts. */
+    private static com.example.flappychess.content.GameContent onboardingText;
+
+    private static String onboardingText(String key) {
+        if (onboardingText == null) onboardingText = new com.example.flappychess.content.GameContent("onboarding");
+        return onboardingText.get(key);
+    }
+
     public static void main(String[] args) {
         ProgressStorage.install(new BrowserProgressStorage());
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
@@ -34,6 +42,15 @@ public final class WebLauncher {
         start(tutorial, false);
     }
 
+    /** A finished lesson's computer or friend match starts from the lobby's own controls after it reloads. */
+    private static void routeFromSchool(FlappyChessGame.NextStep step) {
+        requestLobbyStep(step.name());
+        leaveGame();
+    }
+
+    @JSBody(params = "step", script = "if (window.FlappyOnboarding) window.FlappyOnboarding.request(step);")
+    private static native void requestLobbyStep(String step);
+
     private static void start(boolean tutorial, boolean solo) {
         showLoading();
         FlappyChessGame game = solo
@@ -43,6 +60,9 @@ public final class WebLauncher {
         launch(new ApplicationAdapter() {
             @Override public void create() {
                 game.create();
+                if (tutorial) {
+                    game.setLobbyRoute(WebLauncher::routeFromSchool);
+                }
                 game.setSoundEnabled(soundEnabled());
                 MobileControls.install(game::releaseInput);
                 catchGameKeys();
@@ -56,7 +76,8 @@ public final class WebLauncher {
                 game.render();
                 var school = game.getFlightSchool();
                 describeLesson(school == null ? "" : school.getStage().name(),
-                        school == null ? "" : school.title() + ". " + school.instruction() + (school.isFinished() ? " " + school.scoreSummary() : ""));
+                        school == null ? "" : school.title() + ". " + school.instruction() + (school.isFinished() ? " " + school.scoreSummary() : "")
+                                + (school != null && school.offersMatchSteps() ? " " + onboardingText("next.summary") : ""));
                 describeRun(school == null ? "" : school.scoreSummary());
                 describeFeedback(game.feedbackMessage(), game.isSoundEnabled());
                 describeTimeControl(game.getSession().getSettings().label());
