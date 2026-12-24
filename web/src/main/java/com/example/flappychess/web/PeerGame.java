@@ -24,7 +24,7 @@ final class PeerGame extends ApplicationAdapter {
     @Override public void create() {
         renderer = new GameRenderer(true);
         renderer.setSoundEnabled(WebLauncher.soundEnabled());
-        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings);
+        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings, host ? PeerNetwork.testPosition() : null);
         Gdx.input.setInputProcessor(new InputMultiplexer(new InputAdapter() {
             @Override public boolean keyDown(int key) {
                 if (key == Keys.ESCAPE) { WebLauncher.leaveGame(); return true; }

@@ -34,6 +34,11 @@ final class PeerNetwork {
     @JSBody(params = {"text"}, script = "window.FlappyNetwork.interruption(text);")
     static native void interruption(String text);
 
+    // Browser tests may start the room creator's rounds from a FEN. Players never set it,
+    // and only the creator, who is already authoritative for the board, reads it.
+    @JSBody(script = "var fen = window.FLAPPY_TEST_POSITION; return typeof fen === 'string' ? fen : null;")
+    static native String testPosition();
+
     @JSBody(params = {"reason"}, script = "window.FlappyNetwork.fail(reason);")
     static native void fail(String reason);
 }

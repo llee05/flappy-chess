@@ -106,6 +106,22 @@ public final class PeerMatch extends InputAdapter {
         this(host, send, time, () -> new GameSession(new ChessGameModel(), settings, time));
     }
 
+    /** Starts every round from {@code startFen} when it is a valid position; browser tests use it to reach promotions and results. */
+    public PeerMatch(boolean host, Consumer<String> send, LongSupplier time, MatchSettings settings, String startFen) {
+        this(host, send, time, () -> new GameSession(position(startFen), settings, time));
+    }
+
+    private static ChessGameModel position(String fen) {
+        ChessGameModel chess = new ChessGameModel();
+        if (fen == null) return chess;
+        try {
+            chess.restorePosition(fen);
+            return chess;
+        } catch (RuntimeException invalid) {
+            return new ChessGameModel();
+        }
+    }
+
     PeerMatch(boolean host, Consumer<String> send, LongSupplier time, Supplier<GameSession> sessions) {
         this.host = host;
         this.send = send;

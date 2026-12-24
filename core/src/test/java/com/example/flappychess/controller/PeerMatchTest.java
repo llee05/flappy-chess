@@ -164,6 +164,26 @@ class PeerMatchTest {
         assertFalse(guest.isDisconnected());
     }
 
+    @Test void creatorStartPositionReachesTheGuestAndInvalidPositionsFallBack() {
+        String fen = "7k/4P3/8/8/8/8/8/4K3 w - - 0 1";
+        for (String requested : new String[] {fen, "not a position"}) {
+            AtomicLong time = new AtomicLong();
+            ArrayDeque<String> toHost = new ArrayDeque<>(), toGuest = new ArrayDeque<>();
+            PeerMatch host = new PeerMatch(true, toGuest::add, time::get, MatchSettings.DEFAULT, requested);
+            PeerMatch guest = new PeerMatch(false, toHost::add, time::get);
+            host.open();
+            guest.open();
+            while (!toHost.isEmpty() || !toGuest.isEmpty()) {
+                while (!toHost.isEmpty()) host.receive(toHost.remove());
+                while (!toGuest.isEmpty()) guest.receive(toGuest.remove());
+            }
+            String expected = requested == fen ? fen : new com.github.bhlangonijr.chesslib.Board().getFen();
+            assertEquals(expected, host.getSession().getChess().getInitialFen());
+            assertEquals(expected, guest.getSession().getChess().getInitialFen());
+            assertEquals(expected, guest.getSession().getBoardView().getBoard().getFen());
+        }
+    }
+
     @Test void handshakeStartsOneSharedMatchWithFiveMinuteClocks() {
         Pair pair = new Pair();
         assertTrue(pair.host.isStarted());
