@@ -230,6 +230,9 @@ export async function checkTouchLesson(browser) {
   await touch.tap('[data-hold="ENTER"]');
   await stage('COMPLETE');
   await screenshot('mobile-flight-school-complete');
+  // The completion dialog ignores taps in its first 450 ms, as a stray flap would land there.
+  await until(() => evaluate("!document.getElementById('mobile-complete').hidden"), 'showing the lesson completion dialog');
+  await sleep(600);
   await touch.tap('#mobile-complete [data-key="ENTER"]');
   await until(() => evaluate("document.body.dataset.mode === 'local'"), 'starting a match after the touch lesson');
   await touch.tap('#match-lobby');
