@@ -1660,6 +1660,8 @@ class PeerMatchTest {
         assertEquals("White ran out of time", guest.reason());
         assertEquals("YOU 0-1 OPP", host.score(), "Scores are shown in the viewer's own order");
         assertEquals("YOU 1-0 OPP", guest.score());
+        assertEquals("me 0-1 opponent", host.shareScore());
+        assertEquals("me 1-0 opponent", guest.shareScore());
         assertEquals(Postgame.Choice.NONE, host.own());
         assertEquals("YOU: DECIDING", host.choiceLabel(true));
         assertEquals("OPPONENT: DECIDING", guest.choiceLabel(false));

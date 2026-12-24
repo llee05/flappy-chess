@@ -7,7 +7,7 @@ import com.example.flappychess.content.GameContent;
  * rematch choices. Portable, so the desktop panel, browser controls and tests read the same values.
  */
 public record Postgame(MatchSeries.Players players, int round, String result, String reason, int moves,
-        String score, Choice own, Choice other) {
+        String score, String shareScore, Choice own, Choice other) {
     /** A player's rematch decision; local and solo rounds restart at once, so they never wait. */
     public enum Choice { NONE, AGAIN, SWAP }
 
@@ -17,8 +17,9 @@ public record Postgame(MatchSeries.Players players, int round, String result, St
     public static Postgame of(GameSession game) {
         if (!game.isGameOver()) return null;
         MatchSeries.State series = game.getSeries();
+        String shareScore = series.players() == MatchSeries.Players.SOLO ? shareScore(series, true) : series.score();
         return new Postgame(series.players(), series.round(), game.getResult(), game.getReason(),
-                fullMoves(game), series.score(), Choice.NONE, Choice.NONE);
+                fullMoves(game), series.score(), shareScore, Choice.NONE, Choice.NONE);
     }
 
     /** The finished online round seen by one peer, with the score in that player's own order. */
@@ -28,7 +29,15 @@ public record Postgame(MatchSeries.Players players, int round, String result, St
         String score = text().get("postgame.you") + " " + MatchSeries.State.points(series.halfPointsFor(rematch.host()))
                 + "-" + MatchSeries.State.points(series.halfPointsFor(!rematch.host())) + " " + text().get("postgame.opponent");
         return new Postgame(series.players(), series.round(), game.getResult(), game.getReason(), fullMoves(game),
-                score, choice(rematch.ownRequested(), rematch.ownSwap()), choice(rematch.otherRequested(), rematch.otherSwap()));
+                score, shareScore(series, rematch.host()), choice(rematch.ownRequested(), rematch.ownSwap()),
+                choice(rematch.otherRequested(), rematch.otherSwap()));
+    }
+
+    /** Shared text is read by someone else, so it names the sharer as "me" rather than "you". */
+    private static String shareScore(MatchSeries.State series, boolean sharerFirst) {
+        return text().format("share.score." + series.players().name(),
+                "own", MatchSeries.State.points(series.halfPointsFor(sharerFirst)),
+                "other", MatchSeries.State.points(series.halfPointsFor(!sharerFirst)));
     }
 
     /** Chess move numbers: a move is one turn by each side, so three plies count as two moves. */

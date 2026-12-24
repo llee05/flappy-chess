@@ -93,7 +93,8 @@ class MatchSeriesTest {
         assertEquals("ROUND 1 COMPLETE", result.heading());
         assertEquals("MOVES 1", result.movesLabel());
         assertEquals("SCORE P1 1-0 P2", result.scoreLabel());
-        assertEquals("1 moves · Score P1 1-0 P2", result.line());
+        assertEquals("P1 1-0 P2", result.shareScore());
+        assertEquals("Moves 1 · Score P1 1-0 P2", result.line());
         assertFalse(result.online());
         assertFalse(result.waiting(), "Local rematches start at once");
 
@@ -120,6 +121,7 @@ class MatchSeriesTest {
         series.observe(game);
         // The human plays Black here, so White's timeout is the human's point.
         assertEquals("YOU 1-0 AI", Postgame.of(game).score());
+        assertEquals("me 1-0 computer", Postgame.of(game).shareScore(), "Shared text names the sharer");
         assertEquals(MatchSeries.Players.SOLO, Postgame.of(game).players());
     }
 }
