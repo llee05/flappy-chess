@@ -43,10 +43,10 @@ export function fixture() {
       const button = new Element(); button.dataset[hold ? 'hold' : 'key'] = key;
       (hold ? holds : actions).push(button); return button;
     },
-    async run(name) {
+    async run(name, globals = {}) {
       const source = await readFile(new URL('../src/main/webapp/' + name, import.meta.url), 'utf8');
       vm.runInNewContext(source, { window, document, localStorage, matchMedia: () => media,
-        Event: class { constructor(type) { this.type = type; } } });
+        Event: class { constructor(type) { this.type = type; } }, ...globals });
     }
   };
 }

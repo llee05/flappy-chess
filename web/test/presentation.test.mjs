@@ -148,3 +148,32 @@ test('scored touch runs expose the toggle, live counts, frozen result and one-ta
   assert.equal(byId('mobile-school-rules').hidden, true);
   assert.equal(byId('mobile-school-score').hidden, true);
 });
+
+test('connection presence reports background tabs, keeps a loading match alive and says goodbye', async () => {
+  const dom = fixture();
+  dom.window.FlappyText = await contentText();
+  const sent = [];
+  dom.window.FlappyNetwork = { presence: hidden => sent.push(['presence', hidden]), goodbye: () => sent.push(['bye']) };
+  let tick;
+  await dom.run('connection.js', { setInterval: callback => { tick = callback; } });
+  assert.equal(dom.byId('network-health').attributes.get('aria-label'), 'Connection quality');
+  assert.equal(dom.byId('leave-room').attributes.get('aria-label'), 'Leave online match and return to lobby');
+  dom.document.hidden = true;
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [], 'Nothing is sent outside an open match');
+  dom.document.body.dataset.connection = 'open';
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [['presence', true], ['presence', true]]);
+  dom.document.hidden = false;
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [['presence', false], ['presence', false]], 'A loading board keeps reporting');
+  dom.document.body.dataset.game = 'ready';
+  tick();
+  assert.deepEqual(sent.splice(0), [], 'A playing, visible game has its own heartbeat');
+  dom.window.dispatchEvent({ type: 'pagehide', persisted: true });
+  dom.window.dispatchEvent({ type: 'pagehide', persisted: false });
+  assert.deepEqual(sent.splice(0), [['bye']]);
+});

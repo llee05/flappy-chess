@@ -13,11 +13,15 @@
   const SLOT_HOST_FRONT_WAIT = 10000;
   const SLOT_HOST_BACK_WAIT = 1400;
   const DEFAULT_SEARCH_TIMEOUT = 60000;
+  // A guest whose data channel fails before the match starts dials the room again.
+  const CONNECT_RETRIES = 2;
+  const CONNECT_RETRY_DELAY = 1000;
   let startGame, receive, closed, pulse;
   let peer, connection, timer, connectTimeout, started = false, ended = false;
   let searching = false, searchId = '', searchTimer, slotTimer, confirmTimer, activeCandidate = null;
   const staleSlots = new Map();
   const pending = [];
+  let pendingPresence = null;
   const byId = id => document.getElementById(id);
   const status = text => { byId('status').textContent = text; };
   const controls = disabled => {
@@ -80,6 +84,9 @@
     peer = null;
     setTimeout(() => { try { closingPeer?.destroy(); } catch {} }, 300);
     byId('failure-message').textContent = reason;
+    // Before a match starts nothing has ended yet: the room or opponent was not reached.
+    byId('failure-title').textContent = started ? window.FlappyText.get('network', 'dialog.ended')
+      : window.FlappyText.get('network', 'dialog.unreachable');
     byId('connection-failure').hidden = false;
     byId('return-lobby').focus();
     document.body.dataset.connection = 'closed';
@@ -93,6 +100,9 @@
     try {
       const packet = JSON.parse(data);
       if (packet.type === 'busy') { fail(packet.reason || window.FlappyText.get('network', 'failure.busy')); return; }
+      if (packet.type === 'bye') { fail(window.FlappyText.get('network', 'failure.left')); return; }
+      // Only the latest presence matters while the game loads; it never fills the queue.
+      if (packet.type === 'presence' && !receive) { pendingPresence = data; return; }
       if (packet.type === 'match-start') {
         if (packet.protocol !== PROTOCOL) {
           fail(VERSION_MISMATCH_REASON);
@@ -130,7 +140,7 @@
     status('Preparing the online board...');
     startGame(host, quickMatch);
   }
-  function attach(candidate, host) {
+  function attach(candidate, host, retries = 0) {
     connection = candidate;
     candidate.on('data', handleMatchData);
     const startHost = () => {
@@ -144,20 +154,42 @@
       if (candidate.open) startHost();
       else candidate.on('open', startHost);
     }
-    candidate.on('close', () => {
-      if (started && connection === candidate) {
-        fail(window.FlappyText.get('network', 'failure.opponent-left'));
-      } else if (!ended) {
-        fail(window.FlappyText.get('network', 'failure.friend-connect'));
+    let lost = false;
+    const lose = error => {
+      if (lost || ended) return;
+      lost = true; // PeerJS reports a failed negotiation as an error and then a close.
+      if (started) {
+        if (connection === candidate) fail(lostReason(error));
+        return;
       }
-    });
-    candidate.on('error', () => {
-      if (started && connection === candidate) {
-        fail(window.FlappyText.get('network', 'failure.peer'));
-      } else if (!ended) {
-        fail(window.FlappyText.get('network', 'failure.peer-room'));
+      if (connection !== candidate) return;
+      if (host) {
+        // The friend's dial failed before opening. Keep the room for their retry.
+        connection = null;
+        clearTimeout(connectTimeout);
+        status(window.FlappyText.get('network', 'status.friend-retry'));
+        return;
       }
-    });
+      if (retries < CONNECT_RETRIES && peer && !peer.destroyed && !peer.disconnected) {
+        status(window.FlappyText.get('network', 'status.retry', { attempt: retries + 2, total: CONNECT_RETRIES + 1 }));
+        const room = candidate.peer, metadata = candidate.metadata, dialer = peer;
+        setTimeout(() => {
+          if (ended || started || peer !== dialer || dialer.destroyed) return;
+          attach(dialer.connect(room, { reliable: true, serialization: 'raw', metadata }), false, retries + 1);
+        }, CONNECT_RETRY_DELAY);
+        return;
+      }
+      fail(error ? window.FlappyText.get('network', 'failure.peer-room')
+        : window.FlappyText.get('network', 'failure.friend-connect'));
+    };
+    candidate.on('close', () => lose(null));
+    candidate.on('error', error => lose(error || {}));
+  }
+  // Why an open match's data channel stopped.
+  function lostReason(error) {
+    if (!error) return window.FlappyText.get('network', 'failure.opponent-left');
+    return error.type === 'negotiation-failed' ? window.FlappyText.get('network', 'failure.route')
+      : window.FlappyText.get('network', 'failure.peer');
   }
   function nextSlotIndex(fromIndex) {
     const now = Date.now();
@@ -313,7 +345,7 @@
         clearTimeout(candidateTimeout);
         pendingCandidates.delete(candidate);
         if (started && connection === candidate) {
-          fail(window.FlappyText.get('network', 'failure.opponent-left'));
+          fail(lostReason(null));
           return;
         }
         if (activeCandidate === candidate) {
@@ -322,11 +354,11 @@
         }
       });
 
-      candidate.on('error', () => {
+      candidate.on('error', error => {
         clearTimeout(candidateTimeout);
         pendingCandidates.delete(candidate);
         if (started && connection === candidate) {
-          fail(window.FlappyText.get('network', 'failure.peer'));
+          fail(lostReason(error || {}));
           return;
         }
         if (activeCandidate === candidate) {
@@ -445,7 +477,7 @@
 
       candidate.on('close', () => {
         if (started && connection === candidate) {
-          fail(window.FlappyText.get('network', 'failure.opponent-left'));
+          fail(lostReason(null));
           return;
         }
         if (peer === currentPeer && searching && !started) {
@@ -454,9 +486,9 @@
         }
       });
 
-      candidate.on('error', () => {
+      candidate.on('error', error => {
         if (started && connection === candidate) {
-          fail(window.FlappyText.get('network', 'failure.peer'));
+          fail(lostReason(error || {}));
           return;
         }
         if (peer === currentPeer && searching && !started) {
@@ -600,6 +632,8 @@
       pulse = onPulse;
       if (ended) { closed(window.FlappyText.get('network', 'failure.loading')); return; }
       while (pending.length) receive(pending.shift());
+      if (pendingPresence) receive(pendingPresence);
+      pendingPresence = null;
       timer = setInterval(() => pulse(), 250);
     },
     send(text) {
@@ -609,6 +643,17 @@
       if (buffered > 262144 && JSON.parse(text).type === 'state') return;
       try { connection.send(text); }
       catch { fail(window.FlappyText.get('network', 'failure.closed')); }
+    },
+    // Tells the other player whether this tab is in the background. It also keeps
+    // the match alive while this page's game has not loaded yet.
+    presence(hidden) {
+      if (PROTOCOL === undefined) return;
+      this.send(JSON.stringify({ version: PROTOCOL, type: 'presence', hidden: Boolean(hidden) }));
+    },
+    // Lets the other player show that this player left on purpose.
+    goodbye() {
+      if (!started || ended || !connection?.open) return false;
+      try { connection.send(JSON.stringify({ type: 'bye' })); return true; } catch { return false; }
     },
     renderStatus(text, host, playing, side, timeControl) {
       if (ended) return;
@@ -664,6 +709,7 @@
     fail,
     leave() {
       window.FlappyMobile?.release();
+      const said = this.goodbye();
       ended = true;
       searching = false;
       clearInterval(timer);
@@ -671,11 +717,14 @@
       clearTimeout(searchTimer);
       clearTimeout(slotTimer);
       clearTimeout(confirmTimer);
-      peer?.destroy();
       const destination = new URL(location.href);
       destination.hash = '';
       history.replaceState(null, '', destination.href);
-      location.reload();
+      // Give the goodbye a moment on the data channel before closing it.
+      setTimeout(() => {
+        peer?.destroy();
+        location.reload();
+      }, said ? 150 : 0);
     }
   };
 })();
