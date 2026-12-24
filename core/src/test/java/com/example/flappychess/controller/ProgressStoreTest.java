@@ -1,0 +1,237 @@
+package com.example.flappychess.controller;
+
+import com.badlogic.gdx.Preferences;
+import com.example.flappychess.model.Achievement;
+import com.example.flappychess.model.BirdSkin;
+import com.example.flappychess.model.Medal;
+import com.github.bhlangonijr.chesslib.Side;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import static com.example.flappychess.controller.FlightSchool.Drill.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProgressStoreTest {
+    /** Records every save so tests can prove when nothing is written. */
+    private static final class Storage implements ProgressStorage {
+        String record;
+        RuntimeException loadFailure, saveFailure;
+        final List<String> saves = new ArrayList<>();
+        Storage(String record) { this.record = record; }
+        @Override public String load() {
+            if (loadFailure != null) throw loadFailure;
+            return record;
+        }
+        @Override public void save(String record) {
+            if (saveFailure != null) throw saveFailure;
+            saves.add(record);
+            this.record = record;
+        }
+    }
+
+    private final FlightBests bests = new FlightBests(null);
+
+    @Test void identifiersArePermanent() {
+        // Stored by name: renaming or removing a constant would orphan saved progress.
+        assertEquals(List.of("NONE", "BRONZE", "SILVER", "GOLD"), names(Medal.values()));
+        assertEquals(List.of("FIRST_FLIGHT", "FIRST_MEDAL", "BOTH_GRAVITIES", "COURSE_GRADUATE", "CLEAN_COURSE",
+                "GOLD_SET", "ONLINE_MATCH"), names(Achievement.values()));
+        assertEquals(List.of("CLASSIC", "SCARF", "GOGGLES", "FEATHER", "CAP", "LAUREL", "CROWN", "BOWTIE"),
+                names(BirdSkin.values()));
+        assertEquals(List.of("DELIVERIES", "DASH", "WEIGHT", "RECOVERY", "DEFEND", "COURSE"),
+                names(FlightSchool.Drill.values()));
+    }
+
+    private static List<String> names(Enum<?>[] values) { return Arrays.stream(values).map(Enum::name).toList(); }
+
+    @Test void everyAchievementUnlocksExactlyOneSkinAndClassicIsAlwaysAvailable() {
+        Set<Achievement> unlocking = EnumSet.noneOf(Achievement.class);
+        for (BirdSkin skin : BirdSkin.values()) {
+            if (skin == BirdSkin.CLASSIC) assertNull(skin.unlockedBy());
+            else assertTrue(unlocking.add(skin.unlockedBy()), skin.name());
+        }
+        assertEquals(EnumSet.allOf(Achievement.class), unlocking);
+        assertTrue(BirdSkin.CLASSIC.isUnlocked(Set.of()));
+        assertEquals("skin.CROWN.name", BirdSkin.CROWN.nameKey());
+        assertNull(BirdSkin.parse("RAINBOW"));
+    }
+
+    @Test void targetsCoverEveryScoredDrillAndGoldNeedsACleanFastRun() {
+        for (FlightSchool.Drill drill : FlightSchool.Drill.values()) {
+            assertEquals(drill != DELIVERIES, FlightTargets.hasMedals(drill), drill.name());
+            if (drill == DELIVERIES) continue;
+            long silver = FlightTargets.silverMillis(drill), gold = FlightTargets.goldMillis(drill);
+            assertTrue(0 < gold && gold < silver, drill.name());
+            assertEquals(Medal.GOLD, FlightTargets.medalFor(drill, gold, true));
+            assertEquals(Medal.SILVER, FlightTargets.medalFor(drill, gold, false));
+            assertEquals(Medal.SILVER, FlightTargets.medalFor(drill, silver, true));
+            assertEquals(Medal.BRONZE, FlightTargets.medalFor(drill, silver + 1, true));
+        }
+        assertEquals(Medal.NONE, FlightTargets.medalFor(DELIVERIES, 1, true));
+        assertEquals(Medal.NONE, FlightTargets.medalFor(DASH, -1, true));
+        assertThrows(IllegalArgumentException.class, () -> FlightTargets.silverMillis(DELIVERIES));
+    }
+
+    @Test void existingPersonalBestsEarnMedalsWithoutWritingAnything() {
+        bests.record(DASH, Side.WHITE, FlightTargets.silverMillis(DASH));
+        bests.record(COURSE, Side.BLACK, FlightTargets.silverMillis(COURSE) + 1);
+        bests.record(WEIGHT, Side.WHITE, 1); // Old records cannot prove a clean run.
+        Storage storage = new Storage(null);
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertEquals(Medal.SILVER, store.medal(DASH, Side.WHITE));
+        assertEquals(Medal.BRONZE, store.medal(COURSE, Side.BLACK));
+        assertEquals(Medal.SILVER, store.medal(WEIGHT, Side.WHITE));
+        assertEquals(Medal.NONE, store.medal(DASH, Side.BLACK));
+        assertEquals(Medal.NONE, store.medal(DELIVERIES, Side.WHITE));
+        assertTrue(storage.saves.isEmpty());
+        assertTrue(store.isPersistent());
+    }
+
+    @Test void medalsNeverDecreaseAndOnlyRisingMedalsAreSaved() {
+        Storage storage = new Storage(null);
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertTrue(store.recordMedal(DASH, Side.WHITE, Medal.SILVER));
+        assertFalse(store.recordMedal(DASH, Side.WHITE, Medal.BRONZE));
+        assertFalse(store.recordMedal(DASH, Side.WHITE, Medal.SILVER));
+        assertEquals(1, storage.saves.size());
+        assertTrue(store.recordMedal(DASH, Side.WHITE, Medal.GOLD));
+        assertEquals(Medal.GOLD, store.medal(DASH, Side.WHITE));
+        assertEquals(Medal.NONE, store.medal(DASH, Side.BLACK));
+        assertFalse(store.recordMedal(DELIVERIES, Side.WHITE, Medal.GOLD));
+        assertFalse(store.recordMedal(WEIGHT, Side.WHITE, Medal.NONE));
+        assertEquals("{\"schema\":1,\"medals\":{\"DASH.WHITE\":\"GOLD\"},\"achievements\":[]}", storage.record);
+        assertEquals(Medal.GOLD, new ProgressStore(storage, new FlightBests(null)).medal(DASH, Side.WHITE));
+    }
+
+    @Test void aMedalMatchingAnOldBestIsStoredButDoesNotCountAsNew() {
+        bests.record(DEFEND, Side.BLACK, FlightTargets.silverMillis(DEFEND));
+        Storage storage = new Storage(null);
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertFalse(store.recordMedal(DEFEND, Side.BLACK, Medal.SILVER));
+        assertEquals(1, storage.saves.size()); // Kept even if targets are recalibrated later.
+        assertTrue(store.recordMedal(DEFEND, Side.BLACK, Medal.GOLD));
+    }
+
+    @Test void achievementsUnlockOnceAndUnlockTheirSkins() {
+        Storage storage = new Storage(null);
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertEquals(BirdSkin.CLASSIC, store.resolveSkin("SCARF"));
+        assertEquals(BirdSkin.CLASSIC, store.resolveSkin("RAINBOW"));
+        assertEquals(BirdSkin.CLASSIC, store.resolveSkin(null));
+        assertTrue(store.unlock(Achievement.FIRST_FLIGHT));
+        assertFalse(store.unlock(Achievement.FIRST_FLIGHT));
+        assertTrue(store.unlock(Achievement.ONLINE_MATCH));
+        assertEquals(2, storage.saves.size());
+        assertEquals(EnumSet.of(Achievement.FIRST_FLIGHT, Achievement.ONLINE_MATCH), store.achievements());
+        assertTrue(store.isUnlocked(BirdSkin.SCARF));
+        assertFalse(store.isUnlocked(BirdSkin.CROWN));
+        assertEquals(BirdSkin.SCARF, store.resolveSkin("SCARF"));
+        assertEquals(BirdSkin.CLASSIC, store.resolveSkin("CROWN"));
+        assertEquals("{\"schema\":1,\"medals\":{},\"achievements\":[\"FIRST_FLIGHT\",\"ONLINE_MATCH\"]}", storage.record);
+        ProgressStore reloaded = new ProgressStore(storage, bests);
+        assertTrue(reloaded.has(Achievement.ONLINE_MATCH));
+        assertFalse(reloaded.has(Achievement.GOLD_SET));
+    }
+
+    @Test void unknownEntriesFromALaterBuildOfTheSameSchemaSurviveASave() {
+        Storage storage = new Storage("{\"schema\":1,\"medals\":{\"DASH.WHITE\":\"PLATINUM\",\"SPIN.WHITE\":\"GOLD\"},"
+                + "\"achievements\":[\"FUTURE_FEAT\"],\"stats\":{\"flaps\":12}}");
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertEquals(Medal.NONE, store.medal(DASH, Side.WHITE));
+        assertFalse(store.recordMedal(DASH, Side.WHITE, Medal.GOLD)); // An unknown tier is never overwritten.
+        assertTrue(storage.saves.isEmpty());
+        assertTrue(store.achievements().isEmpty());
+        assertTrue(store.unlock(Achievement.FIRST_MEDAL));
+        assertEquals("{\"schema\":1,\"medals\":{\"DASH.WHITE\":\"PLATINUM\",\"SPIN.WHITE\":\"GOLD\"},"
+                + "\"achievements\":[\"FUTURE_FEAT\",\"FIRST_MEDAL\"],\"stats\":{\"flaps\":12}}", storage.record);
+        assertTrue(store.unlock(Achievement.CLEAN_COURSE)); // Unknown fields survive repeated saves.
+        assertTrue(storage.record.endsWith(",\"stats\":{\"flaps\":12}}"), storage.record);
+    }
+
+    @Test void aNewerSchemaIsReadButNeverOverwritten() {
+        String newer = "{\"schema\":2,\"medals\":{\"WEIGHT.BLACK\":\"GOLD\"},\"achievements\":[\"FIRST_FLIGHT\"]}";
+        Storage storage = new Storage(newer);
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertTrue(store.isReadOnly());
+        assertFalse(store.isPersistent());
+        assertEquals(Medal.GOLD, store.medal(WEIGHT, Side.BLACK));
+        assertTrue(store.has(Achievement.FIRST_FLIGHT));
+        assertTrue(store.unlock(Achievement.FIRST_MEDAL)); // Still counts for this visit.
+        assertTrue(store.recordMedal(DASH, Side.WHITE, Medal.BRONZE));
+        assertTrue(store.has(Achievement.FIRST_MEDAL));
+        assertTrue(storage.saves.isEmpty());
+        assertEquals(newer, storage.record);
+    }
+
+    @Test void corruptRecordsCountAsEmptyAndAreReplacedOnTheNextWrite() {
+        for (String corrupt : new String[] {"{not json", "[]", "\"text\"", "{}", "{\"schema\":\"1\"}", "{\"schema\":0}",
+                "{\"schema\":1.5}", "{\"schema\":1,\"medals\":[],\"achievements\":{}}"}) {
+            Storage storage = new Storage(corrupt);
+            ProgressStore store = new ProgressStore(storage, bests);
+            assertTrue(store.achievements().isEmpty(), corrupt);
+            assertEquals(Medal.NONE, store.medal(DASH, Side.WHITE), corrupt);
+            assertTrue(store.isPersistent(), corrupt);
+            assertTrue(storage.saves.isEmpty(), corrupt);
+            assertTrue(store.unlock(Achievement.FIRST_FLIGHT), corrupt);
+            assertEquals("{\"schema\":1,\"medals\":{},\"achievements\":[\"FIRST_FLIGHT\"]}", storage.record, corrupt);
+        }
+    }
+
+    @Test void unreadableStorageKeepsProgressForThisVisitOnly() {
+        Storage storage = new Storage("{\"schema\":1,\"medals\":{},\"achievements\":[\"GOLD_SET\"]}");
+        storage.loadFailure = new IllegalStateException("denied");
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertFalse(store.isPersistent());
+        assertTrue(store.unlock(Achievement.FIRST_FLIGHT));
+        assertTrue(store.has(Achievement.FIRST_FLIGHT));
+        assertTrue(storage.saves.isEmpty()); // The unreadable record is never replaced.
+    }
+
+    @Test void failedSavesKeepProgressInMemory() {
+        Storage storage = new Storage(null);
+        storage.saveFailure = new IllegalStateException("quota");
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertTrue(store.unlock(Achievement.FIRST_FLIGHT));
+        assertTrue(store.recordMedal(COURSE, Side.WHITE, Medal.SILVER));
+        assertTrue(store.has(Achievement.FIRST_FLIGHT));
+        assertEquals(Medal.SILVER, store.medal(COURSE, Side.WHITE));
+    }
+
+    @Test void desktopPreferencesKeepTheRecordBesideExistingKeys() {
+        Map<String, Object> saved = new HashMap<>();
+        saved.put("flight-school.v1.DASH.WHITE.millis", 900L);
+        Preferences preferences = (Preferences) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {Preferences.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "contains" -> saved.containsKey((String) args[0]);
+                    case "getString" -> saved.get((String) args[0]);
+                    case "getLong" -> saved.getOrDefault((String) args[0], args[1]);
+                    case "putString" -> { saved.put((String) args[0], args[1]); yield proxy; }
+                    case "flush" -> null;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        ProgressStorage storage = ProgressStorage.preferences(preferences);
+        assertNull(storage.load());
+        ProgressStore store = new ProgressStore(storage, new FlightBests(preferences));
+        assertEquals(Medal.SILVER, store.medal(DASH, Side.WHITE));
+        assertTrue(store.unlock(Achievement.FIRST_FLIGHT));
+        assertEquals("{\"schema\":1,\"medals\":{},\"achievements\":[\"FIRST_FLIGHT\"]}", saved.get(ProgressStorage.PREFERENCES_KEY));
+        assertEquals(900L, saved.get("flight-school.v1.DASH.WHITE.millis"));
+        assertEquals(2, saved.size());
+        assertTrue(new ProgressStore(storage, new FlightBests(preferences)).has(Achievement.FIRST_FLIGHT));
+    }
+
+    @Test void memoryStorageIsTheFallbackWithoutAnApplication() {
+        ProgressStorage memory = ProgressStorage.memory();
+        assertNull(memory.load());
+        memory.save("x");
+        assertEquals("x", memory.load());
+        assertNotNull(ProgressStorage.local());
+        assertNotNull(ProgressStore.local());
+    }
+}

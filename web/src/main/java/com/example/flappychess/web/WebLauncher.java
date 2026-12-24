@@ -11,6 +11,7 @@ import com.example.flappychess.controller.ChessEngine;
 import com.example.flappychess.controller.MatchSetup;
 import com.example.flappychess.controller.PeerMatch;
 import com.example.flappychess.controller.PostgameReview;
+import com.example.flappychess.controller.ProgressStorage;
 import com.example.flappychess.controller.StockfishEngine;
 import com.github.bhlangonijr.chesslib.Piece;
 import com.github.bhlangonijr.chesslib.Side;
@@ -21,6 +22,7 @@ import org.teavm.jso.browser.Window;
 
 public final class WebLauncher {
     public static void main(String[] args) {
+        ProgressStorage.install(new BrowserProgressStorage());
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
         Window.current().getDocument().getElementById("tutorial").addEventListener("click", event -> start(true));
         Window.current().getDocument().getElementById("level-panel").addEventListener("flappy-solo-start", event -> start(false, true));
