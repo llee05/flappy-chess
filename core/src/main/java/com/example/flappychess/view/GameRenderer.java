@@ -575,9 +575,11 @@ public final class GameRenderer implements Disposable {
         lessonText(school.instruction(), school.isScored() ? 655 : 480, CREAM, 564, 34);
         if (school.isScored()) {
             float y = 580;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float spacing = Math.min(26, 176f / Math.max(1, lines.length - 1));
+            for (String line : lines) {
                 centered(line, 800, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         }
         centered(school.text("nav.retry"), 688, 372, 2, INK);
