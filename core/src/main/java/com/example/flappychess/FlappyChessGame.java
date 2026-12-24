@@ -13,6 +13,10 @@ import com.example.flappychess.controller.MatchSetup;
 import com.example.flappychess.controller.MatchSetupInput;
 import com.example.flappychess.controller.LocalMatch;
 import com.example.flappychess.controller.PostgameReview;
+import com.example.flappychess.controller.BirdSkins;
+import com.example.flappychess.controller.ProgressRules;
+import com.example.flappychess.controller.ProgressStore;
+import com.example.flappychess.model.BirdSkin;
 import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
 import java.util.function.Function;
@@ -34,6 +38,9 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private final MatchSetupInput setupInput = new MatchSetupInput(() -> setup, this::startConfiguredMatch);
     private boolean waitingToStart;
     private final Function<String, String> pgnExporter;
+    private ProgressRules progress;
+    private String equippedSkin;
+    private BirdSkin skin = BirdSkin.CLASSIC;
 
     public FlappyChessGame() { this(false); }
     public FlappyChessGame(boolean smokeTest) {
@@ -75,6 +82,9 @@ public final class FlappyChessGame extends ApplicationAdapter {
 
     @Override public void create() {
         renderer = new GameRenderer();
+        progress = new ProgressRules(ProgressStore.local());
+        if (equippedSkin == null) equippedSkin = desktopSkin();
+        skin = progress.resolveSkin(equippedSkin);
         restart(startInSchool);
         if (waitingToStart) setup = new MatchSetup(settings, solo);
     }
@@ -82,6 +92,15 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private void restart(boolean tutorial) {
         if (session != null) session.releaseInput();
         school = tutorial ? new FlightSchool() : null;
+        if (school != null) school.setListener(new FlightSchool.Listener() {
+            @Override public void finished(FlightSchool.Result result) {
+                progress.finished(result);
+                skin = progress.resolveSkin(equippedSkin);
+            }
+            @Override public String note(FlightSchool.Drill drill, com.github.bhlangonijr.chesslib.Side side) {
+                return progress.note(drill, side);
+            }
+        });
         match = tutorial ? null : new LocalMatch(settings, solo, chessEngine);
         session = tutorial ? school.getSession() : match.getSession();
         installInput();
@@ -154,6 +173,8 @@ public final class FlappyChessGame extends ApplicationAdapter {
             if (school == null) match.update(Gdx.graphics.getDeltaTime());
             else { school.update(Gdx.graphics.getDeltaTime()); session = school.getSession(); }
         }
+        BirdSkins skins = BirdSkins.forLocal(skin, session, school);
+        renderer.setBirdSkins(skins.white(), skins.black());
         renderer.render(session, school, setup);
         if (smokeTest && ++frames == 30) {
             Gdx.app.log("SmokeTest", "Rendered 30 frames with board, birds, font, and HUD.");
@@ -163,6 +184,20 @@ public final class FlappyChessGame extends ApplicationAdapter {
 
     @Override public void resize(int width, int height) { renderer.resize(width, height); }
     public FlightSchool getFlightSchool() { return school; }
+    /** Device-local medals and achievements; available after {@link #create()}. */
+    public ProgressRules getProgress() { return progress; }
+    /** The equipped skin name chosen in the lobby; call before {@link #create()}. Locked or unknown skins draw as classic. */
+    public void setEquippedSkin(String name) {
+        equippedSkin = name == null ? "" : name;
+        if (progress != null) skin = progress.resolveSkin(equippedSkin);
+    }
+    private static String desktopSkin() {
+        try {
+            return Gdx.app.getPreferences("flappy-chess-settings").getString("skin.equipped", "");
+        } catch (RuntimeException unavailable) {
+            return ""; // Preferences are optional; the classic bird is the default.
+        }
+    }
     public GameSession getSession() { return session; }
     public MatchSetup getMatchSetup() { return setup; }
     private void startConfiguredMatch() {
