@@ -3,7 +3,12 @@
   let PROTOCOL;
   const VERSION_MISMATCH_REASON = 'Game versions differ. Both players should reload.';
   const QUEUE_SLOTS = 8;
-  const SLOT_CONNECT_TIMEOUT = 2500;
+  // Time for a WebRTC dial to a queue slot to open. A joiner first registers with
+  // signaling, which has its own timeout and does not count against the dial.
+  // Too short a dial marks a live slot stale on a slow device, which parks both
+  // players on different slots until the mark expires (about 25 s).
+  const SLOT_CONNECT_TIMEOUT = 5000;
+  const SLOT_SIGNALING_TIMEOUT = 15000;
   const SLOT_CONFIRM_TIMEOUT = 2500;
   const SLOT_HOST_FRONT_WAIT = 10000;
   const SLOT_HOST_BACK_WAIT = 1400;
@@ -375,10 +380,12 @@
       tryClaimSlot(next, 0);
     };
 
-    slotTimer = setTimeout(() => advanceSlot(true), SLOT_CONNECT_TIMEOUT);
+    slotTimer = setTimeout(() => advanceSlot(true), SLOT_SIGNALING_TIMEOUT);
 
     currentPeer.on('open', () => {
       if (peer !== currentPeer || !searching || started || ended) return;
+      clearTimeout(slotTimer);
+      slotTimer = setTimeout(() => advanceSlot(true), SLOT_CONNECT_TIMEOUT);
       candidate = currentPeer.connect(slotId, {
         reliable: true,
         serialization: 'raw',
