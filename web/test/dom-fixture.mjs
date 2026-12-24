@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import vm from 'node:vm';
 
 // Minimal DOM boundary for executing the real presentation scripts without a browser.
@@ -48,4 +48,18 @@ export function fixture() {
         Event: class { constructor(type) { this.type = type; } } });
     }
   };
+}
+
+// The generated content.js, read from the same restricted key=value catalog files.
+export async function loadCatalog() {
+  const directory = new URL('../../assets/content/', import.meta.url);
+  const catalog = {};
+  for (const file of (await readdir(directory)).filter(name => name.endsWith('.properties'))) {
+    const entries = catalog[file.slice(0, -'.properties'.length)] = {};
+    for (const line of (await readFile(new URL(file, directory), 'utf8')).split('\n')) {
+      const match = /^([A-Za-z0-9_.-]+)=(.*)$/.exec(line);
+      if (match) entries[match[1]] = match[2].replace(/\\(n|\\)/g, (_, escaped) => escaped === 'n' ? '\n' : '\\');
+    }
+  }
+  return catalog;
 }

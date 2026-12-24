@@ -15,6 +15,21 @@
   const pending = [];
   const byId = id => document.getElementById(id);
   const status = text => { byId('status').textContent = text; };
+  // The room and invite cards cover the menu, so their own status lines carry each waiting state.
+  const roomStatus = text => {
+    status(text);
+    const element = byId('room-status');
+    if (element && element.textContent !== text) element.textContent = text;
+  };
+  const inviteStatus = text => {
+    status(text);
+    const element = byId('invite-status');
+    if (element && element.textContent !== text) element.textContent = text;
+  };
+  const roomState = state => {
+    if (state) document.body.dataset.roomState = state;
+    else delete document.body.dataset.roomState;
+  };
   const controls = disabled => {
     for (const id of ['play', 'tutorial', 'solo', 'matchmake', 'challenge', 'host', 'join']) {
       const element = byId(id);
@@ -22,11 +37,15 @@
     }
     byId('match-settings').disabled = disabled;
   };
+  // Accepts a bare code, any link whose hash has room=, or a shared message that contains such a link.
   const roomFrom = value => {
-    value = value.trim();
+    value = String(value || '').trim();
     if (/^flappychess-[a-f0-9]{32}$/.test(value)) return value;
-    try { return new URLSearchParams(new URL(value, location.href).hash.slice(1)).get('room') || ''; }
-    catch { return ''; }
+    try {
+      const room = new URLSearchParams(new URL(value, location.href).hash.slice(1)).get('room') || '';
+      if (/^flappychess-[a-f0-9]{32}$/.test(room)) return room;
+    } catch { /* Not a URL; look for an invite link inside the text. */ }
+    return /(?:^|[#&\s])room=(flappychess-[a-f0-9]{32})(?![a-f0-9])/.exec(value)?.[1] || '';
   };
   const queueSlot = index => `flappychess-queue-v${PROTOCOL}-${index}`;
   let library;
@@ -35,7 +54,7 @@
       const script = document.createElement('script');
       script.src = './vendor/peerjs-1.5.5.min.js';
       script.onload = resolve;
-      script.onerror = () => reject(new Error('The connection library could not load. Refresh to retry.'));
+      script.onerror = () => reject(new Error(FlappyText.get('lobby', 'error.library')));
       document.head.appendChild(script);
     });
     return library;
@@ -114,15 +133,25 @@
     activeCandidate = null;
     connection = candidate;
     started = true;
-    byId('share-room').hidden = true;
     byId('search-room').hidden = true;
-    delete document.body.dataset.roomState;
+    if (quickMatch) {
+      byId('share-room').hidden = true;
+      roomState('');
+    } else {
+      // Friend rooms keep their card until the board appears, confirming that both players are in.
+      roomState('ready');
+      for (const id of ['share-invite', 'copy-room', 'cancel-room', 'invite-join', 'invite-dismiss']) {
+        if (byId(id)) byId(id).disabled = true;
+      }
+      if (host) roomStatus(FlappyText.get('lobby', 'room.ready'));
+      else inviteStatus(FlappyText.get('lobby', 'invite.ready'));
+    }
     document.body.classList.add('online');
     document.body.dataset.mode = 'online';
     document.body.dataset.side = host ? 'WHITE' : 'BLACK';
     document.body.dataset.connection = 'open';
     byId('network-bar').hidden = false;
-    status('Preparing the online board...');
+    if (quickMatch) status(FlappyText.get('lobby', 'status.preparing'));
     startGame(host, quickMatch);
   }
   function attach(candidate, host) {
@@ -483,30 +512,45 @@
     controls(true);
     byId('cancel-search').disabled = false;
     byId('search-room').hidden = false;
-    document.body.dataset.roomState = 'searching';
-    status('Searching for an online opponent...');
+    roomState('searching');
+    status(FlappyText.get('lobby', 'status.searching'));
     try {
       await loadPeer();
       if (!searching || started || ended) return;
-      if (!window.RTCPeerConnection) throw new Error('This browser does not support peer-to-peer play. Try a current browser.');
+      if (!window.RTCPeerConnection) throw new Error(FlappyText.get('lobby', 'error.unsupported'));
       const timeoutMs = window.FLAPPY_PEER_OPTIONS?.matchTimeoutMillis || DEFAULT_SEARCH_TIMEOUT;
       searchTimer = setTimeout(() => {
-        stopSearch('No online opponent found right now. Try Find Random Match again or share a room link.');
+        stopSearch(FlappyText.get('lobby', 'status.searchTimeout'));
       }, timeoutMs);
       tryClaimSlot(0, 0);
     } catch (error) { fail(error.message); }
   }
+  function showInvite(joining) {
+    const card = byId('invite-card');
+    if (!card) return;
+    card.hidden = false;
+    byId('invite-title').textContent = joining ? FlappyText.get('lobby', 'invite.joiningTitle') : FlappyText.get('lobby', 'invite.title');
+    byId('invite-join').hidden = joining;
+    byId('invite-dismiss').textContent = joining ? FlappyText.get('lobby', 'invite.cancel') : FlappyText.get('lobby', 'invite.dismiss');
+  }
   async function connect(host, room) {
     if (started || peer || searching || ended) return;
     controls(true);
-    status(host ? 'Creating your room...' : 'Connecting to your friend...');
+    if (host) {
+      roomState('creating');
+      status(FlappyText.get('lobby', 'status.creating'));
+    } else {
+      roomState('joining');
+      showInvite(true);
+      inviteStatus(FlappyText.get('lobby', 'status.joining'));
+    }
     try {
       await loadPeer();
-      if (!window.RTCPeerConnection) throw new Error('This browser does not support peer-to-peer play. Try a current browser.');
+      if (!window.RTCPeerConnection) throw new Error(FlappyText.get('lobby', 'error.unsupported'));
       const id = 'flappychess-' + crypto.randomUUID().replaceAll('-', '');
       // PeerJS defaults provide hosted signaling and ICE servers. A site owner can override them.
       peer = new Peer(id, { debug: 0, ...window.FLAPPY_PEER_OPTIONS });
-      connectTimeout = setTimeout(() => fail('The room could not connect. Check that your friend has the room open and try again.'), 30000);
+      connectTimeout = setTimeout(() => fail(FlappyText.get('lobby', 'error.roomTimeout')), 30000);
       peer.on('open', () => {
         if (ended || started) return;
         if (host) {
@@ -514,9 +558,12 @@
           const invite = new URL(location.href);
           invite.hash = new URLSearchParams({ room: id }).toString();
           byId('invite-link').value = invite.href;
+          const clock = byId('room-clock');
+          if (clock) clock.textContent = byId('time-control-note').textContent;
           byId('share-room').hidden = false;
-          document.body.dataset.roomState = 'waiting';
-          status('You are White. Share the room link and wait for your friend.');
+          roomState('waiting');
+          roomStatus(FlappyText.get('lobby', 'status.waiting'));
+          (byId('share-invite') || byId('copy-room')).focus();
         } else {
           attach(peer.connect(room, { reliable: true, serialization: 'raw',
             metadata: { app: 'flappy-chess', protocol: PROTOCOL } }), false);
@@ -528,7 +575,7 @@
           const reject = () => {
             try {
               candidate.send(JSON.stringify({ type: 'busy', reason: compatible
-                ? 'This room already has two players.' : VERSION_MISMATCH_REASON }));
+                ? FlappyText.get('lobby', 'error.busy') : VERSION_MISMATCH_REASON }));
             } catch {}
             setTimeout(() => { try { candidate.close(); } catch {} }, 200);
           };
@@ -536,15 +583,17 @@
           else candidate.on('open', reject);
           return;
         }
-        connectTimeout = setTimeout(() => fail('Your friend could not finish connecting. Please create another room.'), 30000);
+        connectTimeout = setTimeout(() => fail(FlappyText.get('lobby', 'error.friendTimeout')), 30000);
+        roomState('connecting');
+        roomStatus(FlappyText.get('lobby', 'room.connecting'));
         attach(candidate, true);
       });
       peer.on('error', error => {
         // Signaling may reconnect independently after the data channel is established.
         if (connection?.open && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(error.type)) return;
         fail(error.type === 'peer-unavailable'
-          ? 'Room not found. Ask your friend to create a room and share its link.'
-          : 'Could not reach the room service. Please try again shortly.');
+          ? FlappyText.get('lobby', 'error.roomNotFound')
+          : FlappyText.get('lobby', 'error.service'));
       });
       peer.on('disconnected', () => {
         if (!ended && peer && !peer.destroyed) {
@@ -564,26 +613,59 @@
       byId('matchmake').addEventListener('click', () => findMatch());
       byId('cancel-search').addEventListener('click', () => this.cancelSearch());
       byId('host').addEventListener('click', () => connect(true));
+      const join = () => {
+        const room = roomFrom(byId('room').value);
+        if (!/^flappychess-[a-f0-9]{32}$/.test(room)) { status(FlappyText.get('lobby', 'status.invalidRoom')); return; }
+        connect(false, room);
+      };
       byId('join-form').addEventListener('submit', event => {
         event.preventDefault();
-        const room = roomFrom(byId('room').value);
-        if (!/^flappychess-[a-f0-9]{32}$/.test(room)) { status('Paste a Flappy Chess room link or room code.'); return; }
-        connect(false, room);
+        join();
       });
       const applyInviteHash = () => {
-        const invited = new URLSearchParams(location.hash.slice(1)).get('room');
+        if (started || peer || searching || ended) return;
+        const invited = roomFrom(location.hash);
         if (invited) {
           window.setLobbyChallengeOpen?.(true);
           byId('room').value = invited;
-          byId('join').textContent = 'JOIN FRIEND';
+          byId('join').textContent = FlappyText.get('lobby', 'invite.join');
+          // An opened invite needs one tap; load the connection library while the friend reads the card.
+          roomState('invited');
+          showInvite(false);
+          inviteStatus('');
+          byId('invite-join')?.focus();
+          loadPeer().catch(() => {});
         }
       };
       applyInviteHash();
       window.addEventListener('hashchange', applyInviteHash);
+      byId('invite-join')?.addEventListener('click', join);
+      byId('invite-dismiss')?.addEventListener('click', () => {
+        if (document.body.dataset.roomState !== 'invited') { this.leave(); return; }
+        // Keep the code in the join field, but return to the full lobby without the invite in the address.
+        byId('invite-card').hidden = true;
+        roomState('');
+        const destination = new URL(location.href);
+        destination.hash = '';
+        history.replaceState(null, '', destination.href);
+        byId('challenge')?.focus();
+      });
+      byId('challenge').addEventListener('click', () => loadPeer().catch(() => {}));
+      byId('share-invite')?.addEventListener('click', async () => {
+        const link = byId('invite-link');
+        const outcome = await window.FlappySocial.share({ title: FlappyText.get('lobby', 'share.invite.title'),
+          text: FlappyText.get('lobby', 'share.invite.text'), url: link.value }, link);
+        roomStatus({
+          shared: FlappyText.get('lobby', 'share.invite.shared'),
+          cancelled: FlappyText.get('lobby', 'share.cancelled'),
+          copied: FlappyText.get('lobby', 'share.invite.copied'),
+          manual: FlappyText.get('lobby', 'status.copyManual')
+        }[outcome]);
+      });
       byId('copy-room').addEventListener('click', async () => {
         const input = byId('invite-link');
-        try { await navigator.clipboard.writeText(input.value); status('Room link copied. Send it to your friend.'); }
-        catch { input.select(); status('Select and copy the room link above.'); }
+        try { await navigator.clipboard.writeText(input.value); roomStatus(FlappyText.get('lobby', 'status.copied')); }
+        catch { input.select(); roomStatus(FlappyText.get('lobby', 'status.copyManual')); }
       });
       for (const id of ['cancel-room', 'leave-room', 'return-lobby']) byId(id).addEventListener('click', () => this.leave());
     },
@@ -650,7 +732,7 @@
     },
     findMatch,
     cancelSearch() {
-      stopSearch('Search cancelled. Try Flight School, the computer, or a friend.');
+      stopSearch(FlappyText.get('lobby', 'status.searchCancelled'));
     },
     fail,
     leave() {

@@ -381,10 +381,12 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .share-card {
   position: fixed;
   z-index: 6;
-  top: 30%;
+  top: 50%;
   left: 50%;
   width: min(600px, calc(100% - 32px));
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
   padding: 20px;
   border: 3px solid #60372f;
   color: var(--cream);
@@ -479,3 +481,20 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   .mobile #mobile-school-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mobile #mobile-school-actions button { font-size: 10px; padding: 4px; }
 }
+
+/* Friend rooms, invites and result sharing. */
+body[data-room-state="invited"] .lobby-menu-card,
+body[data-room-state="joining"] .lobby-menu-card,
+body[data-room-state="connecting"] .lobby-menu-card,
+body[data-room-state="ready"] .lobby-menu-card { visibility: hidden; }
+body[data-room-state] #welcome .lobby-details { display: none; }
+#welcome .share-card .share-primary { grid-column: 1 / -1; min-height: 48px; border-color: #fff1ce; color: #4c2828; background: var(--gold); font-size: 15px; }
+#welcome .share-card .share-primary:hover:not(:disabled) { background: #f1c06d; }
+#welcome .share-card button:disabled { cursor: default; opacity: .6; }
+.room-clock { margin: -4px 0 12px; color: var(--cream); font: 700 12px/1.4 'Lobby Pixel', monospace; }
+.room-status { min-height: 1.5em; margin: 14px 0 0; color: var(--cream); font: 700 13px/1.5 'Lobby Pixel', monospace; }
+.room-status:empty { display: none; }
+.invite-card h2 { margin: 0 0 8px; color: var(--cream); font: 700 20px/1.2 'Lobby Pixel', monospace; }
+#invite-note { margin: 0 0 14px; color: var(--cream); font-size: 13px; }
+#welcome .challenge-back { display: block; width: 45%; min-height: 44px; margin: 12px auto 0; padding: 8px 10px; border: 2px solid #edbd7f; color: #fff1ce; background: #355570; box-shadow: 0 3px 0 #60372f; font: 700 13px/1.1 'Lobby Pixel', monospace; }
+#welcome .challenge-back:hover { background: #426884; }
