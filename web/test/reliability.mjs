@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
-import { layoutProblems } from './mobile.mjs';
+import { checkLayoutMatrix, layoutProblems } from './mobile.mjs';
 
 // White promotes on e8 and mates: the pawn starts under e8, above the bird's e2 start.
 const PROMOTION_MATE = 'k7/4P3/1K6/8/8/8/8/8 w - - 0 1';
@@ -158,8 +158,8 @@ export async function checkReliability(browser) {
     await flyToPromotion(host);
     await guest.until(() => guest.evaluate("document.getElementById('mobile-dialog-note').textContent === 'Your opponent is choosing a piece.'"),
       'showing the guest that White is choosing');
-    assert.deepEqual(await layoutProblems(guest.evaluate), [], 'Promotion dialog fits the phone');
     await guest.screenshot('online-promotion-waiting');
+    await checkLayoutMatrix(guest, 'the online promotion dialog');
     await guest.evaluate("document.getElementById('leave-room').click()");
     await host.until(() => failed(host), 'ending the match when the guest leaves during promotion', 30000);
     assert.match(await failureText(host), /^Your opponent left/);
@@ -183,7 +183,7 @@ export async function checkReliability(browser) {
     await guest.until(() => guest.evaluate("document.getElementById('history-summary').dataset.ended === 'true'"), 'synchronizing the promotion mate');
     await guest.until(() => guest.evaluate("!document.getElementById('mobile-result').hidden"), 'showing the guest result');
     await sleep(600);
-    assert.deepEqual(await layoutProblems(guest.evaluate), [], 'Result dialog fits the phone');
+    await checkLayoutMatrix(guest, 'the online result');
     await touch.tap('#mobile-result [data-key="R"]');
     await host.until(() => host.evaluate("/rematch/i.test(document.getElementById('network-status').textContent)"), 'delivering the guest rematch request');
     await host.press('Escape', 'Escape', 27);

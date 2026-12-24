@@ -128,6 +128,7 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('touch-first').dataset.side"), 'BLACK');
   assert.equal(await evaluate("document.getElementById('solo-summary').dataset.chess"), 'SPARROW', 'Touch picks the solo level');
   await screenshot('mobile-solo-black');
+  await checkLayoutMatrix(page, 'solo play', { advance: frame });
   await touch.tap('#match-lobby');
   await until(async () => { await frame(); return evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"); }, 'leaving solo with touch Lobby');
   await checkTouchLesson(browser);
@@ -351,7 +352,7 @@ export async function layoutProblems(evaluate) {
 
 // Lobby and local play at every release size: inside the viewport and safe area,
 // no horizontal scroll, readable text and separated 44px targets.
-export async function checkLayoutMatrix(page, label) {
+export async function checkLayoutMatrix(page, label, { advance = async () => {} } = {}) {
   const { send, evaluate, until } = page;
   let insets = true;
   for (const screen of LAYOUT_SIZES) {
@@ -366,8 +367,8 @@ export async function checkLayoutMatrix(page, label) {
       try { await send('Emulation.setSafeAreaInsetsOverride', { insets: safe }); }
       catch { insets = false; console.log('This Chromium cannot emulate safe-area insets; checking without them.'); }
     }
-    await until(() => evaluate(`!document.body.dataset.game || Math.abs(document.getElementById('canvas').width
-      - document.getElementById('canvas').getBoundingClientRect().width) < 1`), `resizing ${label} to ${screen.width}x${screen.height}`);
+    await until(async () => { await advance(); return evaluate(`!document.body.dataset.game || Math.abs(document.getElementById('canvas').width
+      - document.getElementById('canvas').getBoundingClientRect().width) < 1`); }, `resizing ${label} to ${screen.width}x${screen.height}`);
     const problems = await layoutProblems(evaluate);
     assert.deepEqual(problems, [], `${label} at ${screen.width}x${screen.height}`);
   }
