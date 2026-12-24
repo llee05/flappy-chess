@@ -207,6 +207,40 @@ class GameSessionTest {
         assertEquals(-5.0, game.getWhite().getVelocityY());
     }
 
+    @Test void backgroundTabGapChargesTheClockInFullButCatchesUpAtMostAQuarterSecond() {
+        AtomicLong time = new AtomicLong();
+        GameSession game = session(time);
+        game.update(0);
+        game.keyDown(Keys.D);
+        time.set(30_000_000_000L);
+        long steps = game.getSimulationSteps();
+        game.update(30f);
+        assertEquals(270, game.getClock().getRemainingSeconds(Side.WHITE), "Real time spent hidden is charged");
+        assertEquals(300, game.getClock().getRemainingSeconds(Side.BLACK));
+        assertEquals(15, game.getSimulationSteps() - steps, "Physics resumes with at most 0.25 s of catch-up");
+        assertTrue(game.getWhite().getX() > 425 && game.getWhite().getX() < 425 + 60, "A held key moves the bird briefly, not for 30 s");
+    }
+
+    @Test void releasingOneSideKeepsTheOtherSidesHeldInput() {
+        GameSession game = session(new AtomicLong());
+        game.keyDown(Keys.D);
+        game.keyDown(Keys.LEFT);
+        game.releaseInput(Side.BLACK);
+        for (int i = 0; i < 30; i++) game.update(1f / 60);
+        assertTrue(game.getWhite().getX() > 425, "White keeps steering");
+        assertEquals(425, game.getBlack().getX(), 1e-7, "Black's held key was released");
+        game.keyDown(Keys.UP);
+        double flap = game.getBlack().getVelocityY();
+        for (int i = 0; i < 20; i++) game.update(1f / 60);
+        double drifting = game.getBlack().getVelocityY();
+        assertNotEquals(flap, drifting, 1e-9);
+        game.keyDown(Keys.UP);
+        assertEquals(drifting, game.getBlack().getVelocityY(), 1e-9, "A held flap does not repeat");
+        game.releaseInput(Side.BLACK);
+        game.keyDown(Keys.UP);
+        assertEquals(flap, game.getBlack().getVelocityY(), 1e-9, "After release the next press flaps again");
+    }
+
     @Test void bumpDislodgesCarriedPieceBackToOriginAndStunsCarrier() {
         GameSession game = session(new AtomicLong());
         press(game, Keys.E);
