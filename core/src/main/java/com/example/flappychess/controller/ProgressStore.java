@@ -144,7 +144,26 @@ public final class ProgressStore {
         return Collections.unmodifiableSet(known);
     }
 
-    public boolean isUnlocked(BirdSkin skin) { return skin.isUnlocked(achievements()); }
+    /**
+     * Stored achievements plus those the medals shown already prove (first medal, both gravities, gold
+     * set). Medals from existing personal bests count at once, without writing anything.
+     */
+    public Set<Achievement> earned() {
+        Set<Achievement> earned = EnumSet.noneOf(Achievement.class);
+        earned.addAll(achievements());
+        boolean goldSet = true;
+        for (FlightSchool.Drill drill : FlightSchool.Drill.values()) {
+            if (!FlightTargets.hasMedals(drill)) continue;
+            Medal white = medal(drill, Side.WHITE), black = medal(drill, Side.BLACK);
+            if (white != Medal.NONE || black != Medal.NONE) earned.add(Achievement.FIRST_MEDAL);
+            if (white != Medal.NONE && black != Medal.NONE) earned.add(Achievement.BOTH_GRAVITIES);
+            if (FlightTargets.isSingleDrill(drill) && white != Medal.GOLD && black != Medal.GOLD) goldSet = false;
+        }
+        if (goldSet) earned.add(Achievement.GOLD_SET);
+        return Collections.unmodifiableSet(earned);
+    }
+
+    public boolean isUnlocked(BirdSkin skin) { return skin.isUnlocked(earned()); }
 
     /** The requested skin when it exists and is unlocked; otherwise {@link BirdSkin#CLASSIC}. */
     public BirdSkin resolveSkin(String name) {

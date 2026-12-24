@@ -235,4 +235,27 @@ class ProgressStoreTest {
         assertNotNull(ProgressStorage.local());
         assertNotNull(ProgressStore.local());
     }
+
+    @Test void savedMedalsImplyTheirAchievementsAndSkinsWithoutAWrite() {
+        Storage storage = new Storage(null);
+        bests.record(DASH, Side.BLACK, FlightTargets.silverMillis(DASH) + 1); // An old best: bronze.
+        ProgressStore store = new ProgressStore(storage, bests);
+        assertEquals(EnumSet.of(Achievement.FIRST_MEDAL), store.earned());
+        assertTrue(store.isUnlocked(BirdSkin.GOGGLES));
+        assertFalse(store.isUnlocked(BirdSkin.FEATHER));
+        assertEquals(BirdSkin.GOGGLES, store.resolveSkin("GOGGLES"));
+        assertEquals(BirdSkin.CLASSIC, store.resolveSkin("FEATHER"));
+        assertTrue(store.achievements().isEmpty(), "Derived achievements are not stored by reading");
+
+        store.recordMedal(DASH, Side.WHITE, Medal.BRONZE);
+        assertTrue(store.earned().contains(Achievement.BOTH_GRAVITIES));
+        assertFalse(store.earned().contains(Achievement.GOLD_SET));
+        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY)) store.recordMedal(drill, Side.BLACK, Medal.GOLD);
+        store.recordMedal(COURSE, Side.WHITE, Medal.GOLD);
+        assertFalse(store.earned().contains(Achievement.GOLD_SET), "The course does not replace a single drill");
+        store.recordMedal(DEFEND, Side.WHITE, Medal.GOLD);
+        assertTrue(store.earned().contains(Achievement.GOLD_SET), "Gold on each single drill, either side, earns the gold set");
+        assertTrue(new ProgressStore(new Storage(storage.record), bests).earned().contains(Achievement.GOLD_SET));
+        assertTrue(storage.saves.stream().noneMatch(saved -> saved.contains("GOLD_SET")), "Earning by derivation writes nothing");
+    }
 }

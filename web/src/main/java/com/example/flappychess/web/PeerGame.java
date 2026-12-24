@@ -65,6 +65,7 @@ final class PeerGame extends ApplicationAdapter {
         match.open();
         match.update(Gdx.graphics.getDeltaTime());
         renderer.setRematch(match.rematch());
+        WebProgress.online(match, renderer);
         renderer.render(match.getSession());
         WebLauncher.describeResult(match.getSession(), renderer.getReview(), match.rematch());
         WebLauncher.describeFeedback(renderer.feedbackMessage(), renderer.isSoundEnabled());

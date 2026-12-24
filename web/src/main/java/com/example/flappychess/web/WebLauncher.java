@@ -39,6 +39,7 @@ public final class WebLauncher {
 
     public static void main(String[] args) {
         ProgressStorage.install(new BrowserProgressStorage());
+        WebProgress.publishCatalog();
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
         Window.current().getDocument().getElementById("tutorial").addEventListener("click", event -> start(true));
         Window.current().getDocument().getElementById("level-panel").addEventListener("flappy-solo-start", event -> start(false, true));
@@ -74,6 +75,7 @@ public final class WebLauncher {
                 ? new FlappyChessGame(false, WebLauncher::leaveGame, selectedSettings(), selectedSolo(),
                         WebLauncher::exportPgn, stockfish())
                 : new FlappyChessGame(false, WebLauncher::leaveGame, tutorial, selectedSettings(), WebLauncher::exportPgn);
+        game.setEquippedSkin(WebProgress.equippedSkin());
         launch(new ApplicationAdapter() {
             @Override public void create() {
                 game.create();

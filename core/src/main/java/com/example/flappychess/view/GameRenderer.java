@@ -25,6 +25,7 @@ import com.example.flappychess.controller.PostgameReview;
 import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.ChessController.CompletedMove;
 import com.example.flappychess.model.Birb;
+import com.example.flappychess.model.BirdSkin;
 import com.github.bhlangonijr.chesslib.Piece;
 import com.github.bhlangonijr.chesslib.PieceType;
 import com.github.bhlangonijr.chesslib.Side;
@@ -91,6 +92,7 @@ public final class GameRenderer implements Disposable {
     private boolean reducedMotion;
     private boolean inviteAvailable;
     private final GameContent onboarding = new GameContent("onboarding");
+    private BirdSkin whiteSkin = BirdSkin.CLASSIC, blackSkin = BirdSkin.CLASSIC;
 
     public GameRenderer() { this(false); }
 
@@ -562,8 +564,14 @@ public final class GameRenderer implements Disposable {
         return step == 3 ? 1 : step;
     }
 
+    /** Cosmetic skins for birds controlled on this device; the other bird stays {@link BirdSkin#CLASSIC}. */
+    public void setBirdSkins(BirdSkin white, BirdSkin black) {
+        whiteSkin = white == null ? BirdSkin.CLASSIC : white;
+        blackSkin = black == null ? BirdSkin.CLASSIC : black;
+    }
+
     private void drawBirdSprite(Side side, float x, float y, float scale, boolean left, int frame) {
-        TextureRegion sprite = sprites.bird(side, frame);
+        TextureRegion sprite = sprites.bird(side, frame, side == Side.WHITE ? whiteSkin : blackSkin);
         batch.draw(sprite, snap(x + (left ? 8 : -8) * scale), snap(y - 8 * scale),
                 (left ? -16 : 16) * scale, 16 * scale);
     }
@@ -594,9 +602,11 @@ public final class GameRenderer implements Disposable {
         lessonText(school.instruction(), school.isScored() ? 655 : 480, CREAM, 564, 34);
         if (school.isScored()) {
             float y = 580;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float spacing = Math.min(26, 176f / Math.max(1, lines.length - 1));
+            for (String line : lines) {
                 centered(line, 800, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         }
         centered(school.text("nav.retry"), 688, 372, 2, INK);
