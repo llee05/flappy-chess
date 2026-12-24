@@ -15,6 +15,7 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.body.classList.contains('mobile')"), true);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'Lobby must fit a phone');
   await screenshot('mobile-lobby');
+  await checkLayoutMatrix(page, 'the lobby');
   await evaluate("document.getElementById('match-minutes').value = '1'; document.getElementById('match-minutes').dispatchEvent(new Event('change')); document.getElementById('play').click()");
   // The active clock may already have ticked by the first rendered frame on a
   // slower browser. Readiness comes from the game and HUD, not an exact second.
@@ -74,6 +75,7 @@ export async function checkMobile(browser) {
     assert.equal(await evaluate("document.querySelectorAll('.held').length"), 0);
     await screenshot('mobile-' + name);
   }
+  await checkLayoutMatrix(page, 'local play');
   await size(390, 844);
   await touch.tap('#match-lobby');
   await until(() => evaluate("document.getElementById('play')?.disabled === false && !document.body?.dataset.game"), 'returning to the mobile lobby');
@@ -88,9 +90,27 @@ export async function checkMobile(browser) {
   await until(async () => (await history()).last === 'e2e3', 'completing a legal move with touch');
   await screenshot('mobile-delivery');
   assert.equal(await evaluate("document.getElementById('canvas').getContext('webgl').getError()"), 0);
+  // A finger resting where the result dialog's Play again button will appear.
+  // Chromium sends that tap where it began; Safari hit-tests where it ends,
+  // which the dialog guard in mobile.js covers (see presentation.test.mjs).
+  const playAgain = await evaluate(`(() => {
+    const dialog = document.getElementById('mobile-dialog'), result = document.getElementById('mobile-result');
+    dialog.hidden = false; result.hidden = false;
+    const rect = result.querySelector('[data-key="R"]').getBoundingClientRect();
+    dialog.hidden = true; result.hidden = true;
+    return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+  })()`);
+  await touch.downAt(playAgain, 4);
   await send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget: 61000, maxVirtualTimeTaskStarvationCount: 10000 });
   await until(async () => (await history()).ended === 'true', 'mobile timeout result', 60000);
-  const frame = () => send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget: 100 });
+  const frame = (budget = 100) => send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget });
+  await until(() => evaluate("!document.getElementById('mobile-result').hidden"), 'showing the touch result dialog');
+  await frame(600);
+  await touch.up(4);
+  await frame();
+  await sleep(200);
+  assert.equal((await history()).ended, 'true', 'A touch that began before the result dialog must not press Play again');
+  assert.equal(await evaluate("document.getElementById('mobile-result').hidden"), false);
   await screenshot('mobile-result');
   await touch.tap('#mobile-result [data-key="X"]');
   await frame();
@@ -108,6 +128,7 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('touch-first').dataset.side"), 'BLACK');
   assert.equal(await evaluate("document.getElementById('solo-summary').dataset.chess"), 'SPARROW', 'Touch picks the solo level');
   await screenshot('mobile-solo-black');
+  await checkLayoutMatrix(page, 'solo play', { advance: frame });
   await touch.tap('#match-lobby');
   await until(async () => { await frame(); return evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"); }, 'leaving solo with touch Lobby');
   await checkTouchLesson(browser);
@@ -124,10 +145,10 @@ async function mobileLayoutFits(evaluate) {
     assert(rect.width > 0 && rect.height > 0 && rect.x >= 0 && rect.y >= 0
       && rect.right <= viewport.width + 1 && rect.bottom <= viewport.height + 1, JSON.stringify({rect, viewport}));
   }
-  assert(rects[0].y >= rects[1].bottom - 1 || rects[0].right <= rects[1].x + 1, 'HUD must sit outside the board');
-  assert(rects[0].bottom <= rects[2].y + 1 || rects[0].right <= rects[2].x + 1, 'Touch pads must sit outside the board');
-  assert(rects[1].bottom <= rects[2].y + 1 || rects[1].right <= rects[2].x + 1,
-    'HUD must sit outside the touch pads');
+  const apart = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
+  assert(apart(rects[0], rects[1]), 'HUD must sit outside the board');
+  assert(apart(rects[0], rects[2]), 'Touch pads must sit outside the board');
+  assert(apart(rects[1], rects[2]), 'HUD must sit outside the touch pads');
   const content = await evaluate(`['.mobile-clocks', '.match-actions', '#mobile-lesson', '.touch-pad'].flatMap(selector =>
     [...document.querySelectorAll(selector)].filter(element => !element.hidden).map(element => {
       const rect = element.getBoundingClientRect(), parent = element.parentElement.getBoundingClientRect();
@@ -146,7 +167,7 @@ async function mobileLayoutFits(evaluate) {
     })`), true, 'Visible touch targets must be at least 44px in both dimensions');
 }
 
-async function checkTouchLesson(browser) {
+export async function checkTouchLesson(browser) {
   const page = await browser.page();
   const { send, evaluate, until, screenshot } = page;
   const touch = touchControls(page);
@@ -174,6 +195,14 @@ async function checkTouchLesson(browser) {
       && rect.width > 0 && rect.height > 0 && rect.bottom <= innerHeight;
   })()`), true, 'Lesson instructions must be visible outside the board');
   assert.match(await evaluate("document.getElementById('mobile-lesson-instruction').textContent"), /arrows.*Flap/);
+  // Fly on the portrait phone the lesson started on. touchBird finds the bird
+  // by its exact highlight color, which a landscape board only a few hundred
+  // pixels tall can blend away, so leaving the last landscape size in place
+  // made the delivery flights time out on slower runners.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await until(() => evaluate(`Math.abs(document.getElementById('canvas').width - document.getElementById('canvas').getBoundingClientRect().width) < 1
+    && document.getElementById('canvas').getBoundingClientRect().width >= 380`), 'restoring the portrait touch lesson');
+  await mobileLayoutFits(evaluate);
 
   assert.match(await evaluate("document.getElementById('lesson-summary').textContent"), /A \/ D steer.*SPACE/);
   assert.equal(await evaluate("document.getElementById('white-time').textContent"), 'Untimed');
@@ -201,6 +230,9 @@ async function checkTouchLesson(browser) {
   await touch.tap('[data-hold="ENTER"]');
   await stage('COMPLETE');
   await screenshot('mobile-flight-school-complete');
+  // The completion dialog ignores taps in its first 450 ms, as a stray flap would land there.
+  await until(() => evaluate("!document.getElementById('mobile-complete').hidden"), 'showing the lesson completion dialog');
+  await sleep(600);
   await touch.tap('#mobile-complete [data-key="ENTER"]');
   await until(() => evaluate("document.body.dataset.mode === 'local'"), 'starting a match after the touch lesson');
   await touch.tap('#match-lobby');
@@ -235,4 +267,114 @@ async function checkTouchLesson(browser) {
   await screenshot('mobile-scored-course');
   await touch.tap('#match-lobby');
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving scored touch drills');
+}
+
+// Representative release sizes: phones in both orientations, tablets and desktop windows.
+export const LAYOUT_SIZES = [
+  [320, 568, 2], [360, 640, 3], [375, 667, 2], [390, 844, 3], [412, 915, 2], [430, 932, 3],
+  [568, 320, 2], [640, 360, 3], [667, 375, 2], [844, 390, 3], [915, 412, 2], [932, 430, 3],
+  [768, 1024, 2], [820, 1180, 2], [1024, 768, 2], [1180, 820, 2]
+].map(([width, height, scale]) => ({ width, height, scale, mobile: true }))
+  .concat([[1280, 720], [1366, 768], [1920, 1080], [700, 900]]
+    .map(([width, height]) => ({ width, height, scale: 1, mobile: false })));
+
+// Every visible control fits the viewport and its safe area, is at least 44px,
+// keeps 8px from its neighbours, uses readable text and never sits beside Flap
+// when it drops a piece. Returns the problems found instead of failing on the first.
+export async function layoutProblems(evaluate) {
+  return evaluate(`(() => {
+    const problems = [];
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.append(probe);
+    const inset = getComputedStyle(probe);
+    const safe = { x: parseFloat(inset.paddingLeft), y: parseFloat(inset.paddingTop),
+      right: innerWidth - parseFloat(inset.paddingRight), bottom: innerHeight - parseFloat(inset.paddingBottom) };
+    probe.remove();
+    const shown = element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
+    const box = element => element.getBoundingClientRect();
+    const label = element => '#' + (element.id || '') + '.' + element.className + ' "' + (element.textContent || '').trim().slice(0, 18) + '"';
+    if (document.documentElement.scrollWidth > innerWidth) problems.push('horizontal scroll: ' + document.documentElement.scrollWidth);
+    const mobile = document.body.classList.contains('mobile');
+    const playing = Boolean(document.body.dataset.game);
+    const roots = playing ? ['#game-shell', '#network-bar'] : ['#welcome'];
+    const controls = roots.flatMap(root => [...document.querySelectorAll(root + ' button, ' + root + ' summary, ' + root + ' select, ' + root + ' input')])
+      .filter(shown);
+    for (const control of controls) {
+      const rect = box(control);
+      // A control in a scrolling panel is reached by scrolling, not cut off.
+      let scrolls = false;
+      for (let parent = control.parentElement; parent && !scrolls; parent = parent.parentElement) {
+        scrolls = /auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight + 1;
+      }
+      if (mobile && (rect.width < 43.5 || rect.height < 43.5)) problems.push('small target ' + label(control) + ' ' + rect.width.toFixed(1) + 'x' + rect.height.toFixed(1));
+      if (!scrolls && (rect.x < safe.x - 0.5 || rect.right > safe.right + 0.5 || rect.y < safe.y - 0.5 || rect.bottom > safe.bottom + 0.5)) {
+        problems.push('outside safe area ' + label(control) + ' ' + JSON.stringify({ x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom }));
+      }
+    }
+    if (playing && mobile) {
+      const touchControls = controls.filter(control => control.closest('#touch-controls, .match-actions, #mobile-school-actions, #mobile-dialog'));
+      for (let i = 0; i < touchControls.length; i++) for (let j = i + 1; j < touchControls.length; j++) {
+        const a = box(touchControls[i]), b = box(touchControls[j]);
+        const dx = Math.max(b.x - a.right, a.x - b.right), dy = Math.max(b.y - a.bottom, a.y - b.bottom);
+        if (dx < 7.5 && dy < 7.5) problems.push('targets closer than 8px ' + label(touchControls[i]) + ' / ' + label(touchControls[j]));
+      }
+      for (const pad of document.querySelectorAll('.touch-pad')) {
+        if (!shown(pad)) continue;
+        const flap = box(pad.querySelector('.flap')), carry = box(pad.querySelector('.carry'));
+        const sameRow = Math.min(flap.bottom, carry.bottom) > Math.max(flap.y, carry.y);
+        const sameColumn = Math.min(flap.right, carry.right) > Math.max(flap.x, carry.x);
+        const nextInRow = sameRow && Math.max(carry.x - flap.right, flap.x - carry.right) < Math.min(flap.width, carry.width) / 2;
+        const nextInColumn = sameColumn && Math.max(carry.y - flap.bottom, flap.y - carry.bottom) < Math.min(flap.height, carry.height) / 2;
+        if (nextInRow || nextInColumn) problems.push('Pick / drop beside Flap in ' + pad.id);
+      }
+      const regions = ['canvas', 'mobile-hud', 'touch-controls'].map(id => [id, box(document.getElementById(id))]);
+      for (let i = 0; i < regions.length; i++) for (let j = i + 1; j < regions.length; j++) {
+        const [an, a] = regions[i], [bn, b] = regions[j];
+        if (Math.min(a.right, b.right) - Math.max(a.x, b.x) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 1) problems.push(an + ' overlaps ' + bn);
+      }
+      for (const [name, rect] of regions) {
+        if (rect.width <= 0 || rect.height <= 0 || rect.x < -0.5 || rect.y < -0.5 || rect.right > innerWidth + 0.5 || rect.bottom > innerHeight + 0.5) problems.push(name + ' outside the viewport');
+      }
+      const dialog = document.getElementById('mobile-dialog');
+      if (shown(dialog)) {
+        const d = box(dialog), stage = box(document.getElementById('board-stage'));
+        if (d.x < stage.x - 1 || d.right > stage.right + 1 || d.y < stage.y - 1 || d.bottom > stage.bottom + 1) problems.push('dialog outside the board');
+      }
+      const texts = [...document.querySelectorAll('#game-shell *, #network-bar *')].filter(element => shown(element)
+        && [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()));
+      for (const element of texts) {
+        const style = getComputedStyle(element);
+        if (parseFloat(style.fontSize) < 11.5) problems.push('text below 12px ' + label(element) + ' ' + style.fontSize);
+        if (!/Lobby Pixel/.test(style.fontFamily) && !element.closest('#solo-fallback-note')) problems.push('not the pixel font ' + label(element));
+      }
+    }
+    return problems;
+  })()`);
+}
+
+// Lobby and local play at every release size: inside the viewport and safe area,
+// no horizontal scroll, readable text and separated 44px targets.
+export async function checkLayoutMatrix(page, label, { advance = async () => {} } = {}) {
+  const { send, evaluate, until } = page;
+  let insets = true;
+  for (const screen of LAYOUT_SIZES) {
+    await send('Emulation.setDeviceMetricsOverride', { width: screen.width, height: screen.height,
+      deviceScaleFactor: screen.scale, mobile: screen.mobile });
+    // Notched phones: status bar and home indicator in portrait, side notches in landscape.
+    const portrait = screen.height > screen.width;
+    const phone = screen.mobile && Math.min(screen.width, screen.height) < 600;
+    const safe = !phone ? { top: 0, left: 0, bottom: 0, right: 0 }
+      : portrait ? { top: 47, left: 0, bottom: 34, right: 0 } : { top: 0, left: 47, bottom: 21, right: 47 };
+    if (insets) {
+      try { await send('Emulation.setSafeAreaInsetsOverride', { insets: safe }); }
+      catch { insets = false; console.log('This Chromium cannot emulate safe-area insets; checking without them.'); }
+    }
+    await until(async () => { await advance(); return evaluate(`!document.body.dataset.game || Math.abs(document.getElementById('canvas').width
+      - document.getElementById('canvas').getBoundingClientRect().width) < 1`); }, `resizing ${label} to ${screen.width}x${screen.height}`);
+    const problems = await layoutProblems(evaluate);
+    assert.deepEqual(problems, [], `${label} at ${screen.width}x${screen.height}`);
+  }
+  if (insets) await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } });
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
 }

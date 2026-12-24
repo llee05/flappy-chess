@@ -19,6 +19,7 @@ export function fixture() {
     }
     dispatchEvent(event) { for (const callback of this.listeners.get(event.type) || []) callback(event); }
     setAttribute(name, value) { this.attributes.set(name, value); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
     removeAttribute(name) { this.attributes.delete(name); }
     append(child) { this.children.push(child); }
     focus() {}
@@ -42,10 +43,30 @@ export function fixture() {
       const button = new Element(); button.dataset[hold ? 'hold' : 'key'] = key;
       (hold ? holds : actions).push(button); return button;
     },
-    async run(name) {
+    async run(name, globals = {}) {
       const source = await readFile(new URL('../src/main/webapp/' + name, import.meta.url), 'utf8');
       vm.runInNewContext(source, { window, document, localStorage, matchMedia: () => media,
-        Event: class { constructor(type) { this.type = type; } } });
+        Event: class { constructor(type) { this.type = type; } }, ...globals });
     }
   };
+}
+
+// The real catalog (assets/content) and text.js, for scripts that read player-facing text.
+export async function contentText() {
+  const root = new URL('../../assets/content/', import.meta.url);
+  const catalog = {};
+  for (const namespace of ['flight-school', 'lobby', 'match', 'mobile', 'network', 'onboarding', 'progress']) {
+    const entries = {};
+    for (const line of (await readFile(new URL(namespace + '.properties', root), 'utf8')).split('\n')) {
+      const separator = line.indexOf('=');
+      if (!line || line.startsWith('#') || separator < 0) continue;
+      entries[line.slice(0, separator)] = line.slice(separator + 1).replace(/\\(n|\\)/g, (_, c) => c === 'n' ? '\n' : '\\');
+    }
+    catalog[namespace] = entries;
+  }
+  const window = { FLAPPY_CONTENT: catalog };
+  const source = await readFile(new URL('../src/main/webapp/text.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source, { window, document: { querySelectorAll: () => [] },
+    console: { warn(message) { throw new Error(message); } } });
+  return window.FlappyText;
 }

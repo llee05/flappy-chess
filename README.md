@@ -49,18 +49,23 @@ launcher supports solo, local play, and Flight School.
 
 Open the same browser game on a phone or tablet. Touch devices and narrow windows
 automatically show a square board with readable clocks and controls outside it.
-Portrait puts the controls below the board; landscape puts them beside it.
-The layout respects display cutouts and the browser's changing toolbar height.
+Portrait puts the clocks above the board and the controls below it. Landscape
+phones keep the board at full height, with the clocks, Lobby, Sound and lesson
+on the left and the pads on the right. The layout respects display cutouts and
+the browser's changing toolbar height.
 
 Hold **◀ / ▶** to steer, tap **Flap** once per flap, and tap **Pick / drop** to
 carry a piece or deliver it to a legal destination. You can steer and flap with
-multiple fingers at once. Tap **Dash** for a short horizontal burst. White flaps up; Black flaps down. Solo and online games use
+multiple fingers at once. **Pick / drop** never sits beside **Flap**, so a
+missed flap does not drop a piece. Tap **Dash** for a short horizontal burst. White flaps up; Black flaps down. Solo and online games use
 one pad for your bird, including when colors swap. Local games and Flight School
 show a pad for each player.
 
 The in-match HUD shows the two clocks, Lobby and Sound controls, and the current
 Flight School instruction. Promotion and result choices still
-use temporary touch dialogs. Clocks keep running while the page is unfocused.
+use temporary touch dialogs; a dialog ignores a touch that began before it
+appeared or lands in its first moment, so a flapping finger cannot press
+**Play again** by accident. Controls do not zoom on double tap or select text. Clocks keep running while the page is unfocused.
 Interrupted touches, screen rotation, and focus loss release held controls; they
 do not pause clocks.
 
@@ -94,16 +99,21 @@ the host. After game over, both players choose **R / Again** to keep colors or
 next round. Scores follow players: one point for a win, half a point for a draw.
 Local series use the same choices; Player 1 keeps A/D, Space, S, E even when Black,
 and Player 2 keeps the arrow keys and Enter. Disconnection freezes
-the match and offers a return to the lobby. There is no match recovery or host
-migration. Host flight and clocks continue from a monotonic timer when rendering
+the match and offers a return to the lobby. The dialog says why: the opponent
+left, stayed in another tab or app too long, the network route failed, or this
+tab was in the background when the match ended. There is no match recovery or host
+migration. While connecting, before a match starts, a friend whose connection
+fails retries twice and the room creator keeps the room open for them. Host flight and clocks continue from a monotonic timer when rendering
 stops in a hidden tab, including ordinary one-second background timer throttling.
 If the host stops running for more than three seconds (for example, mobile app
 suspension), flight pauses and both players see **Host interrupted**. The guest
 shows this notice when host snapshots stop arriving. On the host's return, a
 two-second recovery notice gives both players time to release controls; old held
 inputs are discarded and flight resumes automatically. Clocks continue throughout,
-including the suspended interval, and can expire normally. A connection silent
-for more than twenty seconds still ends the match. A suspended device can only
+including the suspended interval, and can expire normally. The board shows when
+your opponent switches to another tab or app. After four seconds without a
+reply, the connection badge reads **UNSTABLE** and a countdown shows when the
+match will end; a connection silent for more than twenty seconds still ends the match. A suspended device can only
 update its own display when the browser runs again.
 
 The host is trusted to run the rules and clock, so rooms are intended for
@@ -143,14 +153,19 @@ the Java 17 JDK.
 The local-play smoke check uses Chromium's DevTools protocol without npm
 dependencies. It loads the game under `/flappy-chess/`, exercises pickup/drop,
 keyboard input, coasting after focus loss, resizing, WebGL, and returning to the
-start screen. Mobile checks use real touch events at phone, landscape, and tablet
-sizes to verify simultaneous steering/flapping, single-press flaps, cancelled
+start screen. Mobile checks use real touch events and check the lobby, local,
+solo and online screens at every release size (phones in both orientations with
+notch insets, tablets and desktop windows) for overlap, clipping, safe areas,
+horizontal scrolling and 44px targets. They also verify simultaneous steering/flapping, single-press flaps, cancelled
 touches, focus release, legal delivery, setup, results, and color swaps.
 The peer check uses a local signaling server and real WebRTC data
 channels between a desktop host and a touch-controlled phone guest, verifies
 random matchmaking (pairing two players while a third continues searching, plus
 cancelling a search), exercises moves from both players, rejects a
-third player from an active invite room, and verifies disconnect and missing-room feedback. It does not
+third player from an active invite room, and verifies disconnect and missing-room feedback.
+Reliability checks emulate background and frozen tabs on either side, a
+promotion and a rematch request interrupted by a departing player, and the
+connection warnings. It does not
 contact public signaling or TURN services. Screenshots are saved under
 `web/build/reports/browser/`. Browser checks are separate tasks and both run in CI.
 

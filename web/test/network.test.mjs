@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { contentText } from './dom-fixture.mjs';
 
 const source = await readFile(new URL('../src/main/webapp/network.js', import.meta.url), 'utf8');
 const protocol = 123;
@@ -48,7 +49,7 @@ async function inviteLobby(host = false, startProtocol = protocol) {
     constructor() { super(); peers.push(this); }
     connect() { return candidate; }
   }
-  const window = { RTCPeerConnection: {}, addEventListener() {} };
+  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText: await contentText() };
   const starts = [];
   vm.runInNewContext(source, {
     window, Peer, URL, URLSearchParams,
@@ -166,3 +167,131 @@ for (const cancelled of [false, true]) {
     assert.match(element('status').textContent, cancelled ? /Search cancelled/ : /No online opponent found/);
   });
 }
+
+// Connection recovery and failure reasons, against the real network.js with a scripted PeerJS.
+async function connection({ host = false } = {}) {
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, {
+      hidden: false, value: '', textContent: '', disabled: false, listeners: new Map(),
+      addEventListener(name, callback) { this.listeners.set(name, callback); }, focus() {}
+    });
+    return elements.get(id);
+  };
+  class Events {
+    listeners = new Map();
+    on(name, callback) { this.listeners.set(name, [...(this.listeners.get(name) || []), callback]); }
+    emit(name, value) { for (const callback of this.listeners.get(name) || []) callback(value); }
+  }
+  const channel = id => Object.assign(new Events(), { peer: id, open: false, metadata: { app: 'flappy-chess', protocol },
+    sent: [], closed: false, send(data) { this.sent.push(JSON.parse(data)); },
+    close() { this.closed = true; this.open = false; this.emit('close'); } });
+  const dials = [], peers = [], timeouts = [], starts = [], reloads = [];
+  class Peer extends Events {
+    destroyed = false; disconnected = false;
+    constructor() { super(); peers.push(this); }
+    connect(id, options) { const dial = channel(id); dial.metadata = options.metadata; dials.push(dial); return dial; }
+    destroy() { this.destroyed = true; }
+  }
+  const dataset = {};
+  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText: await contentText() };
+  vm.runInNewContext(source, {
+    window, Peer, URL, URLSearchParams, history: { replaceState() {} },
+    location: { href: 'https://example.test/flappy-chess/', hash: '', reload: () => reloads.push(true) },
+    crypto: { randomUUID: () => 'b'.repeat(32) },
+    document: { body: { dataset, classList: { add() {} } }, getElementById: element, createElement: () => ({}),
+      head: { appendChild: script => script.onload() } },
+    setTimeout(callback, delay) { timeouts.push({ callback, delay }); }, clearTimeout() {}, setInterval() {}, clearInterval() {}
+  });
+  const network = window.FlappyNetwork;
+  network.install((isHost, quickMatch) => starts.push({ isHost, quickMatch }), protocol);
+  element('connection-failure').hidden = true;
+  element('room').value = room;
+  if (host) element('host').listeners.get('click')();
+  else element('join-form').listeners.get('submit')({ preventDefault() {} });
+  await Promise.resolve();
+  peers[0].emit('open');
+  const due = delay => { for (const task of timeouts.splice(0).filter(task => task.delay === delay)) task.callback(); };
+  return { network, element, dataset, peers, dials, timeouts, starts, reloads, channel, due };
+}
+
+test('a guest whose data channel fails before the match redials twice, then explains', async () => {
+  const { element, dials, due, starts } = await connection();
+  assert.equal(dials.length, 1);
+  dials[0].emit('error', { type: 'negotiation-failed' });
+  dials[0].emit('close');
+  assert.match(element('status').textContent, /Retrying \(2 of 3\)/);
+  assert.equal(element('connection-failure').hidden, true, 'No failure while retrying');
+  due(1000);
+  assert.equal(dials.length, 2);
+  assert.equal(dials[1].peer, room);
+  assert.equal(JSON.stringify(dials[1].metadata), JSON.stringify({ app: 'flappy-chess', protocol }));
+  dials[1].emit('close');
+  assert.match(element('status').textContent, /Retrying \(3 of 3\)/);
+  due(1000);
+  dials[2].emit('close');
+  assert.equal(element('connection-failure').hidden, false);
+  assert.equal(element('failure-title').textContent, 'COULD NOT CONNECT');
+  assert.match(element('failure-message').textContent, /Your friend could not connect/);
+  assert.equal(starts.length, 0);
+});
+
+test('a room creator keeps the room open for a friend whose first dial failed', async () => {
+  const { network, peers, channel, element, starts } = await connection({ host: true });
+  const first = channel('guest'), second = channel('guest');
+  peers[0].emit('connection', first);
+  first.emit('close');
+  assert.equal(element('connection-failure').hidden, true);
+  assert.match(element('status').textContent, /Keep this room open/);
+  peers[0].emit('connection', second);
+  assert.equal(second.sent.length, 0, 'The retry is accepted, not rejected as a third player');
+  second.open = true;
+  second.emit('open');
+  assert.equal(JSON.stringify(starts), JSON.stringify([{ isHost: true, quickMatch: false }]));
+  assert.equal(second.sent[0].type, 'match-start');
+  network.bind(() => {}, () => {}, () => {});
+});
+
+test('an opponent who leaves on purpose is named, and a lost network route is explained', async () => {
+  for (const [event, expected] of [['bye', /Your opponent left the match\./], ['route', /network route to your opponent failed/]]) {
+    const { network, dials, element } = await connection();
+    const dial = dials[0];
+    dial.emit('data', JSON.stringify({ type: 'match-start', protocol }));
+    let disconnected = '';
+    network.bind(() => {}, reason => { disconnected = reason; }, () => {});
+    if (event === 'bye') dial.emit('data', JSON.stringify({ type: 'bye' }));
+    else { dial.emit('error', { type: 'negotiation-failed' }); dial.emit('close'); }
+    assert.match(element('failure-message').textContent, expected);
+    assert.equal(element('failure-title').textContent, 'CONNECTION ENDED');
+    assert.equal(disconnected, element('failure-message').textContent);
+  }
+});
+
+test('leaving says goodbye on the data channel before closing it', async () => {
+  const { network, dials, peers, timeouts, reloads } = await connection();
+  const dial = dials[0];
+  dial.open = true;
+  dial.emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  network.leave();
+  assert.equal(JSON.stringify(dial.sent.at(-1)), JSON.stringify({ type: 'bye' }));
+  assert.equal(peers[0].destroyed, false, 'The goodbye gets a moment to leave');
+  timeouts.find(task => task.delay === 150).callback();
+  assert.equal(peers[0].destroyed, true);
+  assert.equal(reloads.length, 1);
+});
+
+test('presence keeps only its latest report while the game loads and arrives after queued data', async () => {
+  const { network, dials } = await connection();
+  const dial = dials[0];
+  dial.open = true;
+  dial.emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  const presence = hidden => JSON.stringify({ version: protocol, type: 'presence', hidden });
+  dial.emit('data', JSON.stringify({ version: protocol, type: 'ready' }));
+  for (let i = 0; i < 300; i++) dial.emit('data', presence(i % 2 === 0));
+  const received = [];
+  network.bind(data => received.push(JSON.parse(data)), () => {}, () => {});
+  assert.deepEqual(received.map(packet => packet.type), ['ready', 'presence']);
+  assert.equal(received[1].hidden, false);
+  network.presence(true);
+  assert.equal(JSON.stringify(dial.sent.at(-1)), JSON.stringify({ version: protocol, type: 'presence', hidden: true }));
+});

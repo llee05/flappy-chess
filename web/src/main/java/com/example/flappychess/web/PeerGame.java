@@ -24,7 +24,7 @@ final class PeerGame extends ApplicationAdapter {
     @Override public void create() {
         renderer = new GameRenderer(true);
         renderer.setSoundEnabled(WebLauncher.soundEnabled());
-        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings);
+        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings, host ? PeerNetwork.testPosition() : null);
         Gdx.input.setInputProcessor(new InputMultiplexer(new InputAdapter() {
             @Override public boolean keyDown(int key) {
                 if (key == Keys.ESCAPE) { WebLauncher.leaveGame(); return true; }
@@ -83,7 +83,7 @@ final class PeerGame extends ApplicationAdapter {
                 match.getSession().getSettings().label());
         PeerNetwork.health(match.connectionHealthLabel(), match.getConnectionQuality().name().toLowerCase(),
                 (int) match.getRttMillis(), (int) match.getStateAgeMillis());
-        PeerNetwork.interruption(match.isInterrupted() && !match.isDisconnected() ? match.status() : "");
+        PeerNetwork.interruption(match.notice());
         if (match.isDisconnected() && !reportedDisconnect) {
             reportedDisconnect = true;
             PeerNetwork.fail(match.status());

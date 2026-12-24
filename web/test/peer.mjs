@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
+import { checkReliability } from './reliability.mjs';
 
 await withBrowser(async browser => {
   const host = await browser.page();
@@ -111,8 +112,15 @@ await withBrowser(async browser => {
   await guest.until(async () => (await summary(guest)).lastMove === 'e3', 'synchronizing White move');
   assert.equal((await summary(host)).turn, 'Black');
   assert.equal((await summary(guest)).turn, 'Black');
-  await sleep(2000);
-  assert.equal(await guest.evaluate("document.getElementById('action-feedback').textContent"), '', 'Repeated snapshots must not replay expired feedback');
+  // The callout lasts 1.8 s of rendered frames, which a loaded runner draws
+  // slowly. Wait for it to expire, then keep receiving snapshots for a while:
+  // none of them may bring the old feedback back.
+  const feedback = () => guest.evaluate("document.getElementById('action-feedback').textContent");
+  await guest.until(async () => await feedback() === '', 'expiring the delivery feedback', 15000);
+  for (let i = 0; i < 10; i++) {
+    await sleep(150);
+    assert.equal(await feedback(), '', 'Repeated snapshots must not replay expired feedback');
+  }
 
   // Black is now at the top boundary. Flap to the e7 pawn, pick it up,
   // then flap to e6 using the phone guest's single touch pad.
@@ -196,6 +204,8 @@ await withBrowser(async browser => {
   await guest.evaluate("document.getElementById('leave-room').click()");
   await pumpUntil(guest, "!location.hash && document.getElementById('host')?.disabled === false", 'returning guest to lobby');
   await host.until(() => failure(host), 'notifying host of disconnect');
+  assert.match(await host.evaluate("document.getElementById('failure-message').textContent"), /^Your opponent left the match\./,
+    'Leaving on purpose is named, not reported as a lost connection');
   await host.screenshot('online-disconnected');
   await host.evaluate("document.getElementById('return-lobby').click()");
   await pumpUntil(host, "!document.body?.dataset.game && document.getElementById('host')?.disabled === false", 'returning host to lobby');
@@ -203,5 +213,7 @@ await withBrowser(async browser => {
   await guest.evaluate("document.getElementById('room').value = 'flappychess-' + '0'.repeat(32); document.getElementById('join').click()");
   await pumpUntil(guest, "document.getElementById('connection-failure').hidden === false", 'reporting a nonexistent room');
   assert.match(await guest.evaluate("document.getElementById('failure-message').textContent"), /Room not found/);
+  assert.equal(await guest.evaluate("document.getElementById('failure-title').textContent"), 'COULD NOT CONNECT');
+  await checkReliability(browser);
   console.log(`WebRTC peer checks passed. Screenshots: ${browser.reports}`);
 }, { signaling: true });

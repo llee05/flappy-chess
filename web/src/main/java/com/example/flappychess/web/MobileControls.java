@@ -2,6 +2,7 @@ package com.example.flappychess.web;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.MatchSetup;
@@ -14,6 +15,8 @@ import org.teavm.jso.JSObject;
 final class MobileControls {
     @JSFunctor interface Key extends JSObject { void run(String key, boolean down); }
     @JSFunctor interface Release extends JSObject { void run(); }
+
+    private static GameContent text;
 
     static void install(Runnable release) {
         bind((name, down) -> {
@@ -68,7 +71,10 @@ final class MobileControls {
     }
 
     private static String clock(GameSession game, Side side) {
-        if (!game.isTimed()) return "Untimed";
+        if (!game.isTimed()) {
+            if (text == null) text = new GameContent("mobile");
+            return text.get("clock.untimed");
+        }
         long seconds = game.getClock().getRemainingSeconds(side);
         return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }

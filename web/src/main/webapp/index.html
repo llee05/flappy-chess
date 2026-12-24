@@ -21,8 +21,8 @@
         <div id="black-clock" class="clock black"><strong id="black-time">5:00</strong></div>
       </div>
       <nav class="match-actions" aria-label="Match controls">
-        <button id="match-lobby" type="button" data-key="ESCAPE">Lobby</button>
-        <button id="match-sound" type="button" data-key="M" aria-pressed="true">Sound</button>
+        <button id="match-lobby" type="button" data-key="ESCAPE" data-text="mobile:hud.lobby">Lobby</button>
+        <button id="match-sound" type="button" data-key="M" aria-pressed="true" data-text="mobile:hud.sound">Sound</button>
       </nav>
       <div id="mobile-school-actions" class="action-grid" hidden>
         <button id="school-next" type="button" data-key="TAB"></button>
@@ -39,13 +39,13 @@
     <div id="board-stage">
       <aside id="network-interruption" hidden role="status" aria-live="polite"></aside>
       <canvas id="canvas" tabindex="0" aria-label="Flappy Chess game board. Use the touch controls, or A/D, Space, S (dash) and E for player one; arrow keys (Down to dash) and Enter for player two."></canvas>
-      <div id="solo-fallback-note" class="solo-fallback-note" hidden aria-hidden="true">Backup AI</div>
+      <div id="solo-fallback-note" class="solo-fallback-note" hidden aria-hidden="true" data-text="mobile:board.fallback">Backup AI</div>
       <section id="mobile-dialog" class="mobile-only" hidden role="region" aria-labelledby="mobile-dialog-title">
         <h2 id="mobile-dialog-title"></h2>
         <p id="mobile-dialog-note"></p>
         <div id="mobile-promotion" class="action-grid" hidden>
-          <button type="button" data-key="Q">Queen</button><button type="button" data-key="R">Rook</button>
-          <button type="button" data-key="B">Bishop</button><button type="button" data-key="N">Knight</button>
+          <button type="button" data-key="Q" data-text="mobile:dialog.promotion.queen">Queen</button><button type="button" data-key="R" data-text="mobile:dialog.promotion.rook">Rook</button>
+          <button type="button" data-key="B" data-text="mobile:dialog.promotion.bishop">Bishop</button><button type="button" data-key="N" data-text="mobile:dialog.promotion.knight">Knight</button>
         </div>
         <div id="mobile-result" class="action-grid" hidden>
           <button type="button" data-key="R">Play again</button><button type="button" data-key="X">Swap colors</button>
@@ -62,7 +62,7 @@
           <button type="button" data-hold="A" aria-label="Player 1 move left">◀</button>
           <button type="button" data-hold="D" aria-label="Player 1 move right">▶</button>
           <button type="button" data-hold="SPACE" class="flap">Flap ↑</button>
-          <button type="button" data-hold="S" class="dash">Dash</button>
+          <button type="button" data-hold="S" class="dash" data-text="mobile:pad.dash">Dash</button>
           <button type="button" data-hold="E" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -72,7 +72,7 @@
           <button type="button" data-hold="LEFT" aria-label="Player 2 move left">◀</button>
           <button type="button" data-hold="RIGHT" aria-label="Player 2 move right">▶</button>
           <button type="button" data-hold="UP" class="flap">Flap ↓</button>
-          <button type="button" data-hold="DOWN" class="dash">Dash</button>
+          <button type="button" data-hold="DOWN" class="dash" data-text="mobile:pad.dash">Dash</button>
           <button type="button" data-hold="ENTER" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -196,7 +196,7 @@
     <strong id="player-role"></strong>
     <span id="network-health" data-quality="good" aria-label="Connection quality"></span>
     <span id="network-status" role="status" aria-live="polite"></span>
-    <button id="leave-room" type="button" aria-label="Leave online match and return to lobby">LOBBY</button>
+    <button id="leave-room" type="button" aria-label="Leave online match and return to lobby" data-text="network:bar.leave">LOBBY</button>
   </aside>
   <output id="match-summary" class="sr-only" aria-live="polite"></output>
   <output id="flight-run-summary" class="sr-only" aria-live="off"></output>
@@ -208,9 +208,9 @@
   <output id="solo-summary" class="sr-only" aria-live="polite"></output>
   <section id="connection-failure" hidden role="alertdialog" aria-labelledby="failure-title" aria-describedby="failure-message">
     <article>
-      <h2 id="failure-title">CONNECTION ENDED</h2>
+      <h2 id="failure-title" data-text="network:dialog.ended">CONNECTION ENDED</h2>
       <p id="failure-message"></p>
-      <button id="return-lobby" type="button">BACK TO LOBBY</button>
+      <button id="return-lobby" type="button" data-text="network:dialog.lobby">BACK TO LOBBY</button>
     </article>
   </section>
   <script src="./startup.js"></script>
@@ -239,6 +239,7 @@
   <script src="./settings.js"></script>
   <script src="./peer-config.js"></script>
   <script src="./network.js"></script>
+  <script src="./connection.js"></script>
   <script src="./mobile.js"></script>
   <script src="./menu-flights.js"></script>
   <script src="./game.js" onload="main()"></script>
