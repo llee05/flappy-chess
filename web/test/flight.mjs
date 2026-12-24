@@ -211,9 +211,12 @@ export async function checkOnboarding(browser) {
     assert.match(await evaluate("document.getElementById('lesson-summary').textContent"),
       /FLIGHT SCHOOL COMPLETE.*Next: Enter plays a local match, C plays the computer at an easy level, I invites a friend\./);
     await screenshot('onboarding-next-steps-desktop');
+    // The progress listener records the finished lesson, which retires the first-visit card.
+    assert.deepEqual(JSON.parse(await evaluate("localStorage.getItem('flappy-chess-progress')")).achievements, ['FIRST_FLIGHT']);
     // C plays the computer through the lobby's VS AI launch path, at the easiest level, without saving it.
     await press('KeyC', 'c', 67);
-    await until(() => evaluate("document.body.dataset.game === 'ready' && document.body.dataset.mode === 'solo'"), 'starting the easy computer match');
+    // The lobby reloads before the match starts, so the body can briefly be missing.
+    await until(() => evaluate("document.body?.dataset.game === 'ready' && document.body.dataset.mode === 'solo'"), 'starting the easy computer match');
     assert.deepEqual(await evaluate("(({side, chess, flight}) => ({side, chess, flight}))(document.getElementById('solo-summary').dataset)"),
       { side: 'BLACK', chess: 'EGG', flight: 'EASY' }, 'The computer plays Black at the easiest chess and flying levels');
     assert.equal(await evaluate("localStorage.getItem('flappy-chess-solo')"), null, 'The easy choice is not saved as a preference');
@@ -222,6 +225,8 @@ export async function checkOnboarding(browser) {
     await press('Escape', 'Escape', 27);
     await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'leaving the computer match');
     assert.equal(await evaluate("document.getElementById('solo-chess').value"), 'PIGEON', 'Saved solo settings return after the lesson match');
+    assert.equal(await evaluate("document.getElementById('onboarding').dataset.visitor"), 'returning',
+      'The lobby stops recommending Flight School once the lesson is recorded');
 
     // A returning player (FIRST_FLIGHT recorded) keeps only the one-line chess-move link.
     await evaluate(`localStorage.setItem('flappy-chess-progress', '{"schema":1,"medals":{},"achievements":["FIRST_FLIGHT"]}'); location.reload()`);
