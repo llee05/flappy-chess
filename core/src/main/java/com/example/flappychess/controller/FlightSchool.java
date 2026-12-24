@@ -14,10 +14,12 @@ import java.util.function.LongSupplier;
 
 /** Lessons and optionally scored drills driven by normal match input and physics. */
 public final class FlightSchool extends InputAdapter {
-    public enum Drill { DELIVERIES, DASH, WEIGHT, RECOVERY, DEFEND, COURSE }
+    /** Stored by name in personal-best and progress records: append new lessons, never rename. */
+    public enum Drill { DELIVERIES, DASH, WEIGHT, RECOVERY, DEFEND, COURSE, MOVES }
     public enum Stage {
         WHITE_FLY, WHITE_PICKUP, WHITE_DELIVER, BLACK_FLY, BLACK_PICKUP, BLACK_DELIVER,
-        DASH, HEAVY_ROOK, HEAVY_QUEEN, TAKE_BUMP, RECOVER, EVADE, DELIVER, COMPLETE, FAILED
+        DASH, HEAVY_ROOK, HEAVY_QUEEN, TAKE_BUMP, RECOVER, EVADE, DELIVER, COMPLETE, FAILED,
+        MOVE_PAWN, MOVE_KNIGHT, MOVE_BISHOP, MOVE_ROOK, MOVE_QUEEN, MOVE_KING
     }
 
     /** A finished lesson, drill or whole course; intermediate course legs are not reported. */
@@ -34,13 +36,20 @@ public final class FlightSchool extends InputAdapter {
     }
 
     private static final Drill[] COURSE = {Drill.DASH, Drill.WEIGHT, Drill.RECOVERY, Drill.DEFEND};
+    /** One legal move per piece type; each starts from White's view and is mirrored for Black. */
+    private static final Stage[] PIECES = {Stage.MOVE_PAWN, Stage.MOVE_KNIGHT, Stage.MOVE_BISHOP,
+            Stage.MOVE_ROOK, Stage.MOVE_QUEEN, Stage.MOVE_KING};
+    private static final String[] PIECE_BOARDS = {
+            "7k/7p/8/8/8/3p4/4P3/K7", "7k/7p/8/8/8/3N4/8/K7", "7k/7p/8/8/8/3B4/8/K7",
+            "7k/7p/8/8/8/8/3R4/K7", "7k/7p/8/8/8/3Q4/8/K7", "7k/7p/8/8/8/8/3K4/8"};
+    private static final Square[] PIECE_ORIGINS = {Square.E2, Square.D3, Square.D3, Square.D2, Square.D3, Square.D2};
     private Listener listener = Listener.NONE;
     private boolean reported;
     private final LongSupplier time;
     private final FlightBests bests;
     private FlightRun run;
     private boolean scored, newBest;
-    private int courseLeg, eventSequence;
+    private int courseLeg, pieceLeg, eventSequence;
     private final FlightSchoolContent content = new FlightSchoolContent();
     private GameSession session;
     private Drill drill = Drill.DELIVERIES;
@@ -60,7 +69,9 @@ public final class FlightSchool extends InputAdapter {
     }
 
     private Drill exercise() { return drill == Drill.COURSE ? COURSE[courseLeg] : drill; }
-    public boolean canScore() { return drill != Drill.DELIVERIES; }
+    public boolean canScore() { return drill != Drill.DELIVERIES && drill != Drill.MOVES; }
+    /** Finished unscored lessons lead on to a real match: local, the computer, or a friend. */
+    public boolean offersMatchSteps() { return isComplete() && !canScore(); }
     public void setListener(Listener listener) { this.listener = listener == null ? Listener.NONE : listener; }
     public boolean isScored() { return canScore() && scored; }
     public void toggleScoring() {
@@ -74,6 +85,7 @@ public final class FlightSchool extends InputAdapter {
     }
     public void retry() {
         courseLeg = 0;
+        pieceLeg = 0;
         newBest = false;
         reported = false;
         run = isScored() ? new FlightRun(time) : null;
@@ -86,6 +98,10 @@ public final class FlightSchool extends InputAdapter {
         if (exercise() == Drill.DELIVERIES) {
             model.getBoard().loadFromFen("4k3/3p4/8/8/8/8/4P3/4K3 w - - 0 1");
             stage = Stage.WHITE_FLY;
+        } else if (exercise() == Drill.MOVES) {
+            String board = PIECE_BOARDS[pieceLeg];
+            model.getBoard().loadFromFen(side == Side.WHITE ? board + " w - - 0 1" : mirror(board) + " b - - 0 1");
+            stage = PIECES[pieceLeg];
         } else {
             String piece = exercise() == Drill.WEIGHT ? queen ? "Q" : "R" : "P";
             String row = "3" + (side == Side.WHITE ? piece : piece.toLowerCase(java.util.Locale.ROOT)) + "4";
@@ -111,6 +127,13 @@ public final class FlightSchool extends InputAdapter {
         if (exercise() == Drill.DELIVERIES) {
             session.getWhite().restore(new Birb.Motion(125, 625, 0, 0));
             session.getBlack().restore(new Birb.Motion(625, 125, 0, 0));
+        } else if (exercise() == Drill.MOVES) {
+            // Start one file left of the piece; the rival bird only clears the way to its corner.
+            Square origin = origin();
+            bird().restore(new Birb.Motion((origin.getFile().ordinal() - 1) * 100 + 25,
+                    (7 - origin.getRank().ordinal()) * 100 + 25, 0, 0));
+            opponent().restore(new Birb.Motion(525, mirrorY(125), 0, 0));
+            retreat = new BirdPilot(session, side.flip(), SoloSettings.Level.HARD);
         } else {
             // Scenario placement happens only on entry/retry; live flight always uses session input.
             bird().restore(new Birb.Motion(exercise() == Drill.DASH ? 125 : 325,
@@ -125,7 +148,25 @@ public final class FlightSchool extends InputAdapter {
     private double mirrorY(double y) { return side == Side.WHITE ? y : 750 - y; }
     private Birb bird() { return side == Side.WHITE ? session.getWhite() : session.getBlack(); }
     private Birb opponent() { return side == Side.WHITE ? session.getBlack() : session.getWhite(); }
-    private Square origin() { return side == Side.WHITE ? Square.D2 : Square.D7; }
+    private Square origin() {
+        if (exercise() == Drill.MOVES) {
+            Square white = PIECE_ORIGINS[pieceLeg];
+            return side == Side.WHITE ? white : Square.squareAt((7 - white.getRank().ordinal()) * 8 + white.getFile().ordinal());
+        }
+        return side == Side.WHITE ? Square.D2 : Square.D7;
+    }
+    /** Black's lesson board: ranks reversed and colors swapped, so the same lesson reads from Black's side. */
+    static String mirror(String placement) {
+        String[] ranks = placement.split("/");
+        StringBuilder out = new StringBuilder();
+        for (int i = ranks.length - 1; i >= 0; i--) {
+            for (char c : ranks[i].toCharArray()) {
+                out.append(Character.isUpperCase(c) ? Character.toLowerCase(c) : Character.toUpperCase(c));
+            }
+            if (i > 0) out.append('/');
+        }
+        return out.toString();
+    }
     private Square destination() {
         if (exercise() == Drill.DASH) return side == Side.WHITE ? Square.D1 : Square.D8;
         if (exercise() == Drill.WEIGHT) return side == Side.WHITE ? Square.F2 : Square.F7;
@@ -175,7 +216,7 @@ public final class FlightSchool extends InputAdapter {
         if (key == Keys.R) { retry(); return true; }
         if (key == Keys.F) { flip(); return true; }
         if (key == Keys.T) { toggleScoring(); return true; }
-        if (key >= Keys.NUM_1 && key <= Keys.NUM_6) { select(Drill.values()[key - Keys.NUM_1]); return true; }
+        if (key >= Keys.NUM_1 && key < Keys.NUM_1 + Drill.values().length) { select(Drill.values()[key - Keys.NUM_1]); return true; }
         if (isFinished()) return true;
         if (drill == Drill.DELIVERIES) {
             advanceLesson();
@@ -187,6 +228,9 @@ public final class FlightSchool extends InputAdapter {
             advanceLesson();
         } else {
             GameAction action = GameAction.forKey(key);
+            // Like the pawn lesson, the moves lesson only lets the bird pick up the highlighted piece.
+            if (drill == Drill.MOVES && action == GameAction.CARRY && session.getCarrier() == null
+                    && square(bird()) != origin()) return true;
             if (action != null && !action.isPromotion()) session.command(side, action, true);
             advanceDrill();
         }
@@ -208,7 +252,10 @@ public final class FlightSchool extends InputAdapter {
             if (exercise() == Drill.DEFEND) { fail("reason.bump"); return; }
             if (exercise() == Drill.RECOVERY && bumped) stage = Stage.RECOVER;
         }
-        if (exercise() == Drill.DASH) {
+        if (exercise() == Drill.MOVES) {
+            if (session.getHistory().isEmpty()) return;
+            if (pieceLeg + 1 < PIECES.length) { pieceLeg++; reset(false); } else finish();
+        } else if (exercise() == Drill.DASH) {
             if (square(bird()) == destination()) {
                 if (bird().isDashing() || dashOnStep) finish(); else fail("reason.dash");
             } else if (bird().getX() + 25 >= 400) fail("reason.dash");
@@ -291,6 +338,12 @@ public final class FlightSchool extends InputAdapter {
     public String text(String key) { return content.get(key); }
     public String title() {
         if (drill == Drill.DELIVERIES) return text("lesson." + stage.name() + ".title");
+        if (drill == Drill.MOVES) {
+            if (isComplete()) return text("moves.COMPLETE.title");
+            return text("moves.title").replace("{leg}", Integer.toString(pieceLeg + 1))
+                    .replace("{total}", Integer.toString(PIECES.length)) + " " + text("moves." + piece() + ".title")
+                    + " / " + text(side == Side.WHITE ? "side.white" : "side.black");
+        }
         if (isFinished()) return text(isComplete() ? "result.success" : "result.failed");
         String title = text(switch (exercise()) {
             case DASH -> "dash.title";
@@ -306,6 +359,12 @@ public final class FlightSchool extends InputAdapter {
     public String touchInstruction() { return instruction(true); }
     private String instruction(boolean touch) {
         if (drill == Drill.DELIVERIES) return text("lesson." + stage.name() + (touch ? ".touchInstruction" : ".instruction"));
+        if (drill == Drill.MOVES) {
+            if (isComplete()) return text("moves.COMPLETE.instruction");
+            String action = session.getCarrier() == side ? "moves.drop" : "moves.pickup";
+            return text("moves." + piece() + ".rule") + " " + text(action + (touch ? ".touch" : ""))
+                    .replace("{origin}", origin().name());
+        }
         String key = isComplete() ? touch ? "result.touchHint" : "result.hint" : failure != null ? failure : switch (exercise()) {
             case DASH -> "dash.instruction";
             case WEIGHT -> stage == Stage.HEAVY_ROOK ? "weight.rook.instruction" : "weight.queen.instruction";
@@ -313,13 +372,16 @@ public final class FlightSchool extends InputAdapter {
             case DEFEND -> stage == Stage.DELIVER ? "defend.deliver" : "defend.instruction";
             default -> throw new IllegalStateException();
         };
-        return text(key).replace("{origin}", origin().name()).replace("{target}", destination().name());
+        String compare = !isFinished() && exercise() == Drill.WEIGHT ? " " + text("weight.compare") : "";
+        return text(key).replace("{origin}", origin().name()).replace("{target}", destination().name()) + compare;
     }
     public String controls(boolean touch) {
         return text(touch ? "controls.touch" : side == Side.WHITE ? "controls.white" : "controls.black");
     }
     public Square target() {
         if (isFinished()) return Square.NONE;
+        // Carrying in the moves lesson, the board's legal-target diamonds are the targets.
+        if (drill == Drill.MOVES) return session.getCarrier() == null ? origin() : Square.NONE;
         if (drill != Drill.DELIVERIES) return session.getCarrier() == null && exercise() != Drill.DASH ? origin() : destination();
         return switch (stage) {
             case WHITE_FLY, WHITE_PICKUP -> Square.E2;
@@ -358,6 +420,9 @@ public final class FlightSchool extends InputAdapter {
     public long getBestMillis() { return bests.get(drill, side); }
     public boolean isNewBest() { return newBest; }
     public int getCourseLeg() { return courseLeg; }
+    /** Zero-based piece of the moves lesson: pawn, knight, bishop, rook, queen, then king. */
+    public int getPieceLeg() { return pieceLeg; }
+    private String piece() { return PIECES[pieceLeg].name().substring("MOVE_".length()); }
 
     public void releaseInput() {
         session.releaseInput();
