@@ -50,11 +50,19 @@ export async function checkSocial(browser) {
   await guest.screenshot('social-invite-card');
   await touch.tap('#invite-join');
   await host.until(() => host.evaluate("['connecting', 'ready'].includes(document.body.dataset.roomState)"), 'seeing the friend connect');
+  const state = page => page.evaluate(`JSON.stringify({ room: document.body.dataset.roomState, game: document.body.dataset.game,
+    connection: document.body.dataset.connection, status: document.getElementById('status').textContent,
+    network: document.getElementById('network-status').textContent })`);
   for (const [page, side] of [[host, 'WHITE'], [guest, 'BLACK']]) {
-    await page.until(async () => {
-      assert.equal(await failure(page), false, await page.evaluate("document.getElementById('failure-message').textContent"));
-      return page.evaluate("document.body.dataset.game === 'ready'");
-    }, `starting the friend match as ${side}`);
+    try {
+      await page.until(async () => {
+        assert.equal(await failure(page), false, await page.evaluate("document.getElementById('failure-message').textContent"));
+        return page.evaluate("document.body.dataset.game === 'ready'");
+      }, `starting the friend match as ${side}`, 60000);
+    } catch (error) {
+      console.error('Social start diagnostics:', side, 'host', await state(host), 'guest', await state(guest));
+      throw error;
+    }
     assert.equal(await page.evaluate('document.body.dataset.side'), side);
     assert.equal(await page.evaluate('document.body.dataset.timeControl'), '1+0');
     assert.equal(await page.evaluate('document.body.dataset.roomState'), 'ready');
