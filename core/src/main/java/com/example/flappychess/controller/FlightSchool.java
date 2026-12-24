@@ -20,7 +20,22 @@ public final class FlightSchool extends InputAdapter {
         DASH, HEAVY_ROOK, HEAVY_QUEEN, TAKE_BUMP, RECOVER, EVADE, DELIVER, COMPLETE, FAILED
     }
 
+    /** A finished lesson, drill or whole course; intermediate course legs are not reported. */
+    public record Result(Drill drill, Side side, boolean scored, boolean completed, long elapsedMillis,
+            int cleanDeliveries, int missedDrops, int avoidableBumps, boolean newBest, long bestMillis) {
+        public boolean clean() { return missedDrops == 0 && avoidableBumps == 0; }
+    }
+
+    /** Receives each finished attempt, and may add a line to the scored result summary. */
+    public interface Listener {
+        Listener NONE = result -> { };
+        void finished(Result result);
+        default String note(Drill drill, Side side) { return ""; }
+    }
+
     private static final Drill[] COURSE = {Drill.DASH, Drill.WEIGHT, Drill.RECOVERY, Drill.DEFEND};
+    private Listener listener = Listener.NONE;
+    private boolean reported;
     private final LongSupplier time;
     private final FlightBests bests;
     private FlightRun run;
@@ -46,6 +61,7 @@ public final class FlightSchool extends InputAdapter {
 
     private Drill exercise() { return drill == Drill.COURSE ? COURSE[courseLeg] : drill; }
     public boolean canScore() { return drill != Drill.DELIVERIES; }
+    public void setListener(Listener listener) { this.listener = listener == null ? Listener.NONE : listener; }
     public boolean isScored() { return canScore() && scored; }
     public void toggleScoring() {
         if (canScore()) { scored = !scored; retry(); }
@@ -59,6 +75,7 @@ public final class FlightSchool extends InputAdapter {
     public void retry() {
         courseLeg = 0;
         newBest = false;
+        reported = false;
         run = isScored() ? new FlightRun(time) : null;
         reset(false);
     }
@@ -234,6 +251,7 @@ public final class FlightSchool extends InputAdapter {
         stage = Stage.FAILED;
         if (run != null) run.stop();
         session.releaseInput();
+        report();
     }
     private void finish() {
         session.releaseInput();
@@ -247,6 +265,14 @@ public final class FlightSchool extends InputAdapter {
             run.stop();
             newBest = bests.record(drill, side, run.elapsedMillis());
         }
+        report();
+    }
+
+    private void report() {
+        if (reported) return;
+        reported = true;
+        listener.finished(new Result(drill, side, run != null, isComplete(), getElapsedMillis(), getCleanDeliveries(),
+                getMissedDrops(), getAvoidableBumps(), newBest, canScore() ? getBestMillis() : -1));
     }
 
     private void advanceLesson() {
@@ -315,7 +341,11 @@ public final class FlightSchool extends InputAdapter {
                 .replace("{clean}", Integer.toString(run.cleanDeliveries()))
                 .replace("{missed}", Integer.toString(run.missedDrops()))
                 .replace("{bumps}", Integer.toString(run.avoidableBumps()))
-                .replace("{best}", best) + (newBest ? "\n" + text("score.newBest") : "");
+                .replace("{best}", best) + (newBest ? "\n" + text("score.newBest") : "") + progressNote();
+    }
+    private String progressNote() {
+        String note = isFinished() ? listener.note(drill, side) : "";
+        return note == null || note.isEmpty() ? "" : "\n" + note;
     }
     private String seconds(long millis) {
         return text("score.seconds").replace("{seconds}", Long.toString(millis / 1000))
