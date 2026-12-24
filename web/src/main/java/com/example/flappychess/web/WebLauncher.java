@@ -8,6 +8,7 @@ import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.ChessEngine;
+import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
 import com.example.flappychess.controller.PeerMatch;
 import com.example.flappychess.controller.PostgameReview;
@@ -34,12 +35,21 @@ public final class WebLauncher {
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
         Window.current().getDocument().getElementById("tutorial").addEventListener("click", event -> start(true));
         Window.current().getDocument().getElementById("level-panel").addEventListener("flappy-solo-start", event -> start(false, true));
+        Window.current().getDocument().getElementById("onboarding-moves").addEventListener("click", event -> startLesson(FlightSchool.Drill.MOVES));
         PeerNetwork.install(WebLauncher::startPeer, PeerMatch.protocolVersion());
         enablePlay();
     }
 
     private static void start(boolean tutorial) {
         start(tutorial, false);
+    }
+
+    /** Flight School lesson opened directly from the lobby, such as how chess pieces move. */
+    private static FlightSchool.Drill pendingLesson;
+
+    private static void startLesson(FlightSchool.Drill lesson) {
+        pendingLesson = lesson;
+        start(true);
     }
 
     /** A finished lesson's computer or friend match starts from the lobby's own controls after it reloads. */
@@ -62,6 +72,9 @@ public final class WebLauncher {
                 game.create();
                 if (tutorial) {
                     game.setLobbyRoute(WebLauncher::routeFromSchool);
+                    FlightSchool.Drill lesson = pendingLesson;
+                    pendingLesson = null;
+                    if (lesson != null) game.getFlightSchool().select(lesson);
                 }
                 game.setSoundEnabled(soundEnabled());
                 MobileControls.install(game::releaseInput);
