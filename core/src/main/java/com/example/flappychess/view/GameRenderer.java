@@ -18,7 +18,10 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
+import com.example.flappychess.controller.PeerMatch;
+import com.example.flappychess.controller.Postgame;
 import com.example.flappychess.controller.PostgameReview;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.ChessController.CompletedMove;
 import com.example.flappychess.model.Birb;
 import com.github.bhlangonijr.chesslib.Piece;
@@ -75,6 +78,8 @@ public final class GameRenderer implements Disposable {
     private final Texture scrollArtwork = new Texture(Gdx.files.internal("images/game-scrolls.png"));
     private final ActionFeedback feedback = new ActionFeedback();
     private final PostgameReview review = new PostgameReview();
+    private final GameContent matchText = new GameContent("match");
+    private PeerMatch.Rematch rematch;
     // A fixed raster gives shapes, lettering, and sprites the same two-logical-pixel grid.
     private final FrameBuffer canvas = new FrameBuffer(Pixmap.Format.RGBA8888, 800, 400, false);
     private final TextureRegion canvasImage;
@@ -116,6 +121,8 @@ public final class GameRenderer implements Disposable {
     public boolean isSoundEnabled() { return feedback.isSoundEnabled(); }
     public String feedbackMessage() { return feedback.message(); }
     public PostgameReview getReview() { return review; }
+    /** Online rematch choices for the result panel; local and solo rounds pass nothing. */
+    public void setRematch(PeerMatch.Rematch rematch) { this.rematch = rematch; }
     public boolean isPlayAgainAt(Vector2 point) {
         return school != null ? inside(point, 650, 260, 300, 60) : inside(point, 584, 260, 208, 60);
     }
@@ -589,6 +596,7 @@ public final class GameRenderer implements Disposable {
     private void overlay(GameSession game) {
         if (school != null) { schoolOverlay(); return; }
         boolean ended = game.isGameOver();
+        Postgame post = !ended ? null : rematch == null ? Postgame.of(game) : Postgame.of(game, rematch);
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
         stepped(532, 216, 536, 368, PANEL, EDGE);
@@ -597,25 +605,42 @@ public final class GameRenderer implements Disposable {
         star(1030, 548, 4, GOLD);
         rect(764, 554, 72, 4, GOLD);
         if (ended) {
+            rect(584, 422, 432, 2, CARD);
             stepped(584, 260, 208, 60, MINT, INK);
             stepped(808, 260, 208, 60, BLUE, INK);
+            // Key caps keep the keyboard shortcut visible beside each action.
+            outline(594, 280, 24, 24, 2, INK);
+            outline(818, 280, 24, 24, 2, INK);
+            if (post.own() != Postgame.Choice.NONE) {
+                outline(post.own() == Postgame.Choice.AGAIN ? 576 : 800, 252, 224, 76, 4, GOLD);
+            }
         } else {
             for (int i = 0; i < 4; i++) stepped(584 + i * 112, 278, 96, 118, CARD, EDGE);
         }
         shapes.end();
         batch.begin();
-        centered(ended ? "ROUND " + game.getSeries().round() + " COMPLETE" : "LEVEL UP", 800, 528, 2, GOLD);
-        centered(ended ? game.getResult().toUpperCase(Locale.ROOT) : "PROMOTION", 800, 486, 4, CREAM);
-        centered(ended ? game.getReason() : "Choose a piece. The clock is running.", 800, 434, 2, MUTED);
         if (ended) {
-            centered("PLAY AGAIN", 688, 298, 2, INK);
-            centered("SWAP COLORS", 912, 298, 2, INK);
+            centered(post.heading(), 800, 528, 2, GOLD);
+            centered(game.getResult().toUpperCase(Locale.ROOT), 800, 490, 4, CREAM);
+            centered(game.getReason(), 800, 446, 2, MUTED);
+            // Online rounds list both rematch choices below the summary; otherwise it sits midway.
+            centered(post.movesLabel() + "   " + post.scoreLabel(), 800, post.online() ? 412 : 380, 2, CREAM);
+            if (post.online()) {
+                centered(post.choiceLabel(true), 800, 374, 2, post.own() == Postgame.Choice.NONE ? MUTED : GOLD);
+                centered(post.choiceLabel(false), 800, 348, 2, post.other() == Postgame.Choice.NONE ? MUTED : BLUE);
+            }
+            text("R", 601, 299, 2, INK);
+            text("X", 825, 299, 2, INK);
+            centered(matchText.get("overlay.playAgain"), 700, 298, 2, INK);
+            centered(matchText.get("overlay.swap"), 924, 298, 2, INK);
         } else {
+            centered(matchText.get("overlay.promotion.heading"), 800, 528, 2, GOLD);
+            centered(matchText.get("overlay.promotion.title"), 800, 486, 4, CREAM);
+            centered(matchText.get("overlay.promotion.note"), 800, 434, 2, MUTED);
             PieceType[] options = {PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT};
-            String[] labels = {"Q QUEEN", "R ROOK", "B BISHOP", "N KNIGHT"};
             for (int i = 0; i < options.length; i++) {
                 drawPiece(Piece.make(game.getChess().getSideToMove(), options[i]), 632 + i * 112, 352, 4);
-                centered(labels[i], 632 + i * 112, 306, 2, GOLD);
+                centered(matchText.get("overlay.promotion." + options[i].name()), 632 + i * 112, 306, 2, GOLD);
             }
         }
         batch.end();

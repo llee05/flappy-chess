@@ -114,8 +114,8 @@ coordinates; clocks, setup, promotion, and rematches use native HTML controls.
   Online settings come from the host and survive rematches; untimed replicas must not tick their clocks.
 - Completed moves retain origin, destination, promotion, and the actual captured
   piece, including en passant. Last-move highlights persist through the next turn.
-  Postgame review and PGN export are recorded capabilities without exposed UI
-  shortcuts; browser download interop stays in web.
+  Postgame review has no exposed UI shortcut. The browser post-game screen offers
+  Share result and Save PGN; browser share and download interop stays in web.
 - Series scores belong to players (one point for a win, half for a draw).
   R keeps colors; X swaps them. Local layouts follow player identities.
 - Solo: either layout controls the human, including after color swaps. AI

@@ -885,6 +885,14 @@ public final class PeerMatch extends InputAdapter {
         session.releaseInput(getOwnSide());
     }
 
+    /** Both rematch choices as this peer sees them; the host's arrive with each guest snapshot. */
+    public record Rematch(boolean host, boolean ownRequested, boolean ownSwap, boolean otherRequested, boolean otherSwap) { }
+
+    public Rematch rematch() {
+        // A swap flag only means something while its request stands; the guest keeps its last vote until reused.
+        return new Rematch(host, ownRematch, ownRematch && ownSwap, remoteRematch, remoteRematch && remoteSwap);
+    }
+
     public void requestRematch() { requestRematch(false); }
 
     public void requestRematch(boolean swap) {
@@ -921,9 +929,10 @@ public final class PeerMatch extends InputAdapter {
         if (disconnected) return error;
         if (isInterrupted()) return text.get(session.isTimed() ? "status.interrupted.timed" : "status.interrupted.untimed");
         if (!started) return text.get("status.waiting");
-        if (ownRematch && remoteRematch && ownSwap != remoteSwap) return "Rematch choices differ. R keeps colors; X swaps. Choose the same option.";
-        if (ownRematch) return (ownSwap ? "Swap requested." : "Rematch requested.") + " Waiting for the other player...";
-        if (remoteRematch) return "Your opponent wants a rematch" + (remoteSwap ? " with colors swapped. Press X to accept." : ". Press R to accept.");
+        if (ownRematch && remoteRematch && ownSwap != remoteSwap) return Postgame.text().get("rematch.differ");
+        if (ownRematch) return Postgame.text().get(ownSwap ? "rematch.own.SWAP" : "rematch.own.AGAIN")
+                + " " + Postgame.text().get("rematch.ownWaiting");
+        if (remoteRematch) return Postgame.text().get(remoteSwap ? "rematch.remote.SWAP" : "rematch.remote.AGAIN");
         String base = text.format(host ? "status.host" : "status.guest", "side", GameSession.sideName(getOwnSide()));
         if (!session.isGameOver() && getConnectionQuality() == ConnectionQuality.POOR) {
             return text.format("status.slow", "status", base, "latency", effectiveLatencyMillis());

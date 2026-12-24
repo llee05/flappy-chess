@@ -2,20 +2,26 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { contentText } from './dom-fixture.mjs';
+import { contentText, loadCatalog } from './dom-fixture.mjs';
 
-const source = await readFile(new URL('../src/main/webapp/network.js', import.meta.url), 'utf8');
+const webapp = new URL('../src/main/webapp/', import.meta.url);
+const source = await readFile(new URL('network.js', webapp), 'utf8');
+const textSource = await readFile(new URL('text.js', webapp), 'utf8');
+const socialSource = await readFile(new URL('social.js', webapp), 'utf8');
 const protocol = 123;
 const room = 'flappychess-' + 'a'.repeat(32);
 
+const catalog = await loadCatalog();
+const lobby = catalog.lobby;
+
 // Exercise the real lobby/data/status code without a browser, WebRTC, or a render loop.
-async function inviteLobby(host = false, startProtocol = protocol) {
+async function inviteLobby(host = false, startProtocol = protocol, { hash = '', navigator = {} } = {}) {
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
-      hidden: false, value: '', textContent: '', listeners: new Map(),
+      id, hidden: false, disabled: false, value: '', textContent: '', listeners: new Map(), focused: 0, selected: 0,
       addEventListener(name, callback) { this.listeners.set(name, callback); },
-      focus() {}
+      focus() { this.focused++; }, select() { this.selected++; }
     });
     return elements.get(id);
   };
@@ -45,38 +51,44 @@ async function inviteLobby(host = false, startProtocol = protocol) {
   const candidate = makeCandidate();
   const timeouts = [];
   const peers = [];
+  const connects = [];
   class Peer extends Events {
     constructor() { super(); peers.push(this); }
-    connect() { return candidate; }
+    connect(id) { connects.push(id); return candidate; }
   }
-  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText: await contentText() };
-  const starts = [];
-  vm.runInNewContext(source, {
-    window, Peer, URL, URLSearchParams,
-    location: { href: 'https://example.test/flappy-chess/', hash: '' },
+  const window = { RTCPeerConnection: {}, addEventListener() {}, FLAPPY_CONTENT: catalog };
+  const starts = [], replaced = [];
+  const location = { href: 'https://example.test/flappy-chess/' + hash, hash };
+  const context = vm.createContext({
+    window, Peer, URL, URLSearchParams, location, navigator, console,
+    history: { replaceState(state, title, url) { replaced.push(url); } },
     crypto: { randomUUID: () => 'b'.repeat(32) },
     document: {
       body: { dataset, classList: { add() {} } },
       getElementById: element,
+      querySelectorAll: () => [],
       createElement: () => ({}),
       head: { appendChild: script => script.onload() }
     },
     setTimeout(callback, delay) { timeouts.push({ callback, delay }); }, clearTimeout() {}, setInterval() {}, clearInterval() {}
   });
+  for (const script of [textSource, socialSource, source]) vm.runInContext(script, context);
+  context.FlappyText = window.FlappyText;
   const network = window.FlappyNetwork;
   network.install((host, quickMatch) => starts.push({ host, quickMatch }), protocol);
-  if (host === 'idle') return { network, peers, timeouts, element, dataset };
+  const tools = { network, peers, timeouts, element, dataset, connects, replaced, starts, candidate, makeCandidate };
+  if (host === 'idle') return tools;
   element('room').value = room;
   if (host) element('host').listeners.get('click')();
   else element('join-form').listeners.get('submit')({ preventDefault() {} });
   await Promise.resolve(); // Resolve the mocked library load, without a timing delay.
   peers[0].emit('open');
-  if (host) return { network, peers, makeCandidate, timeouts, element, dataset, starts };
+  if (host) return tools;
   candidate.emit('data', JSON.stringify({ type: 'match-start', protocol: startProtocol }));
   assert.deepEqual(starts, startProtocol === protocol ? [{ host: false, quickMatch: false }] : []);
   assert.equal(dataset.connection, startProtocol === protocol ? 'open' : 'closed');
   assert.equal(dataset.game, undefined, 'match-start must only load the board');
-  return { network, candidate, dataset, readyLabels, starts };
+  return { ...tools, readyLabels };
 }
 
 const inviteGuest = version => inviteLobby(false, version);
@@ -194,13 +206,14 @@ async function connection({ host = false } = {}) {
     destroy() { this.destroyed = true; }
   }
   const dataset = {};
-  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText: await contentText() };
+  const FlappyText = await contentText();
+  const window = { RTCPeerConnection: {}, addEventListener() {}, FlappyText };
   vm.runInNewContext(source, {
-    window, Peer, URL, URLSearchParams, history: { replaceState() {} },
+    window, FlappyText, Peer, URL, URLSearchParams, history: { replaceState() {} },
     location: { href: 'https://example.test/flappy-chess/', hash: '', reload: () => reloads.push(true) },
     crypto: { randomUUID: () => 'b'.repeat(32) },
-    document: { body: { dataset, classList: { add() {} } }, getElementById: element, createElement: () => ({}),
-      head: { appendChild: script => script.onload() } },
+    document: { body: { dataset, classList: { add() {} } }, getElementById: element, querySelectorAll: () => [],
+      createElement: () => ({}), head: { appendChild: script => script.onload() } },
     setTimeout(callback, delay) { timeouts.push({ callback, delay }); }, clearTimeout() {}, setInterval() {}, clearInterval() {}
   });
   const network = window.FlappyNetwork;
@@ -294,4 +307,193 @@ test('presence keeps only its latest report while the game loads and arrives aft
   assert.equal(received[1].hidden, false);
   network.presence(true);
   assert.equal(JSON.stringify(dial.sent.at(-1)), JSON.stringify({ version: protocol, type: 'presence', hidden: true }));
+});
+
+const otherRoom = 'flappychess-' + 'c'.repeat(32);
+for (const [label, value] of [
+  ['a bare room code', otherRoom],
+  ['a canonical invite link', `https://flappychess.meme/#room=${otherRoom}`],
+  ['an old project-site link', `https://llee05.github.io/flappy-chess/#room=${otherRoom}`],
+  ['a link with informational parameters', `https://example.test/flappy-chess/#room=${otherRoom}&tc=5+0`],
+  ['a shared invite message', `${lobby['share.invite.text']}\nhttps://example.test/flappy-chess/#room=${otherRoom}`],
+  ['a code with surrounding spaces', `  ${otherRoom}  `]
+]) {
+  test(`joining accepts ${label}`, async () => {
+    const { element, peers, connects, dataset } = await inviteLobby('idle');
+    element('room').value = value;
+    element('join-form').listeners.get('submit')({ preventDefault() {} });
+    await Promise.resolve();
+    peers[0].emit('open');
+    assert.deepEqual(connects, [otherRoom]);
+    assert.equal(dataset.roomState, 'joining');
+  });
+}
+
+for (const value of ['flappychess-' + 'a'.repeat(31), `https://example.test/#room=flappychess-${'a'.repeat(33)}`,
+  'room=flappychess-' + 'z'.repeat(32), `https://example.test/?room=${otherRoom}x`]) {
+  test(`joining rejects the malformed invite ${JSON.stringify(value)}`, async () => {
+    const { element, peers } = await inviteLobby('idle');
+    element('room').value = value;
+    element('join-form').listeners.get('submit')({ preventDefault() {} });
+    assert.equal(element('status').textContent, lobby['status.invalidRoom']);
+    assert.equal(peers.length, 0);
+  });
+}
+
+test('an opened invite shows one join action and loads the connection library early', async () => {
+  const { element, dataset, peers, connects, candidate, starts } = await inviteLobby('idle', protocol, { hash: `#room=${room}` });
+  assert.equal(dataset.roomState, 'invited');
+  assert.equal(element('invite-card').hidden, false);
+  assert.equal(element('invite-title').textContent, lobby['invite.title']);
+  assert.equal(element('invite-join').hidden, false);
+  assert.equal(element('invite-join').focused, 1, 'The join action receives focus');
+  assert.equal(element('invite-dismiss').textContent, lobby['invite.dismiss']);
+  assert.equal(element('room').value, room);
+  assert.equal(element('join').textContent, lobby['invite.join']);
+  element('invite-join').listeners.get('click')();
+  assert.equal(dataset.roomState, 'joining');
+  assert.equal(element('invite-title').textContent, lobby['invite.joiningTitle']);
+  assert.equal(element('invite-join').hidden, true);
+  assert.equal(element('invite-dismiss').textContent, lobby['invite.cancel']);
+  assert.equal(element('invite-status').textContent, lobby['status.joining']);
+  await Promise.resolve();
+  peers[0].emit('open');
+  assert.deepEqual(connects, [room]);
+  candidate.emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  assert.deepEqual(starts, [{ host: false, quickMatch: false }]);
+  assert.equal(dataset.roomState, 'ready');
+  assert.equal(element('invite-status').textContent, lobby['invite.ready']);
+  assert.equal(element('invite-dismiss').disabled, true, 'Cancelling cannot race the starting board');
+});
+
+test('dismissing an invite returns to the full lobby without the room in the address', async () => {
+  const { element, dataset, replaced, peers } = await inviteLobby('idle', protocol, { hash: `#room=${room}` });
+  element('invite-dismiss').listeners.get('click')();
+  assert.equal(element('invite-card').hidden, true);
+  assert.equal(dataset.roomState, undefined);
+  assert.deepEqual(replaced, ['https://example.test/flappy-chess/']);
+  assert.equal(element('room').value, room, 'The code stays available in the join field');
+  assert.equal(peers.length, 0);
+});
+
+test('a created room reports waiting, connecting and both-ready states on its card', async () => {
+  const { element, dataset, peers, makeCandidate, starts } = await inviteLobby('idle');
+  element('time-control-note').textContent = '1 minutes per side. +5 seconds after each completed move.';
+  element('host').listeners.get('click')();
+  assert.equal(dataset.roomState, 'creating');
+  assert.equal(element('status').textContent, lobby['status.creating']);
+  await Promise.resolve();
+  peers[0].emit('open');
+  assert.equal(dataset.roomState, 'waiting');
+  assert.equal(element('share-room').hidden, false);
+  assert.equal(element('invite-link').value, `https://example.test/flappy-chess/#room=flappychess-${'b'.repeat(32)}`);
+  assert.equal(element('room-clock').textContent, '1 minutes per side. +5 seconds after each completed move.');
+  assert.equal(element('room-status').textContent, lobby['status.waiting']);
+  assert.equal(element('share-invite').focused, 1);
+  const friend = makeCandidate(protocol, false);
+  peers[0].emit('connection', friend);
+  assert.equal(dataset.roomState, 'connecting');
+  assert.equal(element('room-status').textContent, lobby['room.connecting']);
+  friend.open = true;
+  friend.emit('open');
+  assert.deepEqual(friend.sent, [{ type: 'match-start', protocol }]);
+  assert.deepEqual(starts, [{ host: true, quickMatch: false }]);
+  assert.equal(dataset.roomState, 'ready');
+  assert.equal(element('room-status').textContent, lobby['room.ready']);
+  assert.equal(element('cancel-room').disabled, true);
+});
+
+async function createdRoom(navigator) {
+  const tools = await inviteLobby('idle', protocol, { navigator });
+  tools.element('host').listeners.get('click')();
+  await Promise.resolve();
+  tools.peers[0].emit('open');
+  return tools;
+}
+
+test('invite sharing opens the native share sheet with the invite text and link', async () => {
+  const shared = [];
+  const { element } = await createdRoom({ share: async payload => { shared.push(payload); } });
+  await element('share-invite').listeners.get('click')();
+  assert.deepEqual(JSON.parse(JSON.stringify(shared)), [{ title: lobby['share.invite.title'], text: lobby['share.invite.text'],
+    url: element('invite-link').value }]);
+  assert.equal(element('room-status').textContent, lobby['share.invite.shared']);
+});
+
+test('a dismissed share sheet is reported without copying anything', async () => {
+  const copied = [];
+  const { element } = await createdRoom({ share: async () => { throw Object.assign(new Error('closed'), { name: 'AbortError' }); },
+    clipboard: { writeText: async value => { copied.push(value); } } });
+  await element('share-invite').listeners.get('click')();
+  assert.deepEqual(copied, []);
+  assert.equal(element('room-status').textContent, lobby['share.cancelled']);
+});
+
+test('without a share sheet the invite text and link are copied together', async () => {
+  const copied = [];
+  const { element } = await createdRoom({ clipboard: { writeText: async value => { copied.push(value); } } });
+  await element('share-invite').listeners.get('click')();
+  assert.deepEqual(copied, [`${lobby['share.invite.text']}\n${element('invite-link').value}`]);
+  assert.equal(element('room-status').textContent, lobby['share.invite.copied']);
+});
+
+for (const navigator of [{}, { clipboard: { writeText: async () => { throw new Error('denied'); } } },
+  { share: async () => { throw new Error('not allowed'); }, clipboard: { writeText: async () => { throw new Error('denied'); } } }]) {
+  test(`without share or clipboard permission the link field is selected (${Object.keys(navigator).join('+') || 'none'})`, async () => {
+    const { element } = await createdRoom(navigator);
+    const link = element('invite-link').value;
+    await element('share-invite').listeners.get('click')();
+    assert.equal(element('invite-link').selected, 1);
+    assert.equal(element('invite-link').value, link, 'The field keeps the plain link');
+    assert.equal(element('room-status').textContent, lobby['status.copyManual']);
+  });
+}
+
+test('copying the room link reports success on the visible room card', async () => {
+  const copied = [];
+  const { element } = await createdRoom({ clipboard: { writeText: async value => { copied.push(value); } } });
+  await element('copy-room').listeners.get('click')();
+  assert.deepEqual(copied, [element('invite-link').value]);
+  assert.equal(element('room-status').textContent, lobby['status.copied']);
+});
+
+test('lobby status lines come from the catalog for searching, creating, joining and failures', async () => {
+  const searching = await inviteLobby('idle');
+  await searching.network.findMatch();
+  assert.equal(searching.element('status').textContent, lobby['status.searching']);
+  assert.equal(searching.dataset.roomState, 'searching');
+  const missing = await inviteLobby('idle');
+  missing.element('room').value = room;
+  missing.element('join-form').listeners.get('submit')({ preventDefault() {} });
+  await Promise.resolve();
+  missing.peers[0].emit('error', { type: 'peer-unavailable' });
+  assert.equal(missing.element('failure-message').textContent, lobby['error.roomNotFound']);
+  assert.equal(missing.dataset.connection, 'closed');
+  const offline = await inviteLobby('idle');
+  offline.element('host').listeners.get('click')();
+  await Promise.resolve();
+  offline.peers[0].emit('error', { type: 'server-error' });
+  assert.equal(offline.element('failure-message').textContent, lobby['error.service']);
+});
+
+test('a random search can turn into a friend room in one action', async () => {
+  const { network, element, peers, dataset } = await inviteLobby('idle');
+  await network.findMatch();
+  const searchPeers = peers.length;
+  element('search-invite').listeners.get('click')();
+  assert.equal(element('search-room').hidden, true);
+  assert.equal(dataset.roomState, 'creating');
+  await Promise.resolve();
+  peers[searchPeers].emit('open');
+  assert.equal(dataset.roomState, 'waiting');
+  assert.equal(element('share-room').hidden, false);
+});
+
+test('switching to a friend room waits while an opponent is being paired', async () => {
+  const { network, element, dataset } = await inviteLobby('idle');
+  await network.findMatch();
+  element('cancel-search').disabled = true;
+  element('search-invite').listeners.get('click')();
+  assert.equal(dataset.roomState, 'searching');
+  assert.equal(element('search-room').hidden, false);
 });

@@ -28,7 +28,9 @@ public final class MatchSeries {
             return (players == Players.SOLO ? "YOU " : "P1 ") + points(firstHalfPoints) + "-" + points(secondHalfPoints)
                     + (players == Players.SOLO ? " AI" : " P2");
         }
-        private static String points(int half) { return Integer.toString(half / 2) + (half % 2 == 0 ? "" : ".5"); }
+        /** Half points earned by the first or the second player, whatever colors they hold now. */
+        public int halfPointsFor(boolean first) { return first ? firstHalfPoints : secondHalfPoints; }
+        static String points(int half) { return Integer.toString(half / 2) + (half % 2 == 0 ? "" : ".5"); }
     }
 
     private State state;

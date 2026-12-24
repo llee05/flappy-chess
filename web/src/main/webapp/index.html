@@ -48,7 +48,9 @@
           <button type="button" data-key="B" data-text="mobile:dialog.promotion.bishop">Bishop</button><button type="button" data-key="N" data-text="mobile:dialog.promotion.knight">Knight</button>
         </div>
         <div id="mobile-result" class="action-grid" hidden>
+          <p id="mobile-result-summary" class="result-summary"></p>
           <button type="button" data-key="R">Play again</button><button type="button" data-key="X">Swap colors</button>
+          <button id="mobile-share-result" type="button" class="share-action" data-text="lobby:share.result.button">SHARE RESULT</button><button id="mobile-save-pgn" type="button" class="share-action" data-text="lobby:share.result.pgn">SAVE PGN</button>
         </div>
         <div id="mobile-complete" class="action-grid" hidden>
           <button type="button" data-key="ENTER">Play local</button><button type="button" data-key="R">Repeat lesson</button>
@@ -114,6 +116,7 @@
             <input id="room" type="text" autocomplete="off" spellcheck="false" placeholder="Room code or invite link" maxlength="2048">
             <button id="join" class="secondary-button" type="submit" disabled>JOIN</button>
           </form>
+          <button id="challenge-back" class="challenge-back" type="button" data-text="lobby:room.back">BACK</button>
         </section>
 
         <section id="level-panel" class="level-panel" role="dialog" aria-labelledby="level-title" hidden>
@@ -136,16 +139,29 @@
 
       <section id="share-room" class="share-card" hidden>
         <label for="invite-link">Your room link · You play White</label>
+        <p id="room-clock" class="room-clock"></p>
         <div class="share-controls">
           <input id="invite-link" type="text" readonly aria-label="Invite link">
+          <button id="share-invite" class="share-primary" type="button" data-text="lobby:share.invite.button">SHARE INVITE</button>
           <button id="copy-room" type="button">COPY ROOM LINK</button>
           <button id="cancel-room" type="button">CANCEL ROOM</button>
         </div>
+        <p id="room-status" class="room-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="invite-card" class="share-card invite-card" hidden aria-labelledby="invite-title">
+        <h2 id="invite-title" data-text="lobby:invite.title">YOU'RE INVITED</h2>
+        <p id="invite-note" data-text="lobby:invite.note"></p>
+        <div class="share-controls">
+          <button id="invite-join" class="share-primary" type="button" data-text="lobby:invite.join">JOIN FRIEND</button>
+          <button id="invite-dismiss" type="button" data-text="lobby:invite.dismiss">NOT NOW</button>
+        </div>
+        <p id="invite-status" class="room-status" role="status" aria-live="polite"></p>
       </section>
       <section id="search-room" class="share-card search-card" hidden>
         <label for="cancel-search">Random online match · 5:00 clock · White or Black</label>
         <div class="search-controls">
           <p id="search-note">Waiting in the matchmaking queue for the next online player...</p>
+          <button id="search-invite" type="button" data-text="lobby:search.invite">INVITE A FRIEND INSTEAD</button>
           <button id="cancel-search" type="button">CANCEL SEARCH</button>
         </div>
       </section>
@@ -198,6 +214,16 @@
     <span id="network-status" role="status" aria-live="polite"></span>
     <button id="leave-room" type="button" aria-label="Leave online match and return to lobby" data-text="network:bar.leave">LOBBY</button>
   </aside>
+  <section id="result-share" hidden aria-labelledby="result-share-label">
+    <h2 id="result-share-label" class="sr-only" data-text="lobby:share.result.label">Share this result</h2>
+    <div class="result-share-actions">
+      <button id="share-result" type="button" data-text="lobby:share.result.button">SHARE RESULT</button>
+      <button id="save-pgn" type="button" data-text="lobby:share.result.pgn">SAVE PGN</button>
+    </div>
+    <label class="sr-only" for="result-share-text" data-text="lobby:share.result.textLabel">Result text to copy</label>
+    <input id="result-share-text" type="text" readonly hidden>
+    <p id="share-feedback" role="status" aria-live="polite"></p>
+  </section>
   <output id="match-summary" class="sr-only" aria-live="polite"></output>
   <output id="flight-run-summary" class="sr-only" aria-live="off"></output>
   <output id="lesson-summary" class="sr-only" aria-live="polite"></output>
@@ -234,12 +260,22 @@
     };
     document.getElementById('challenge').addEventListener('click', () => {
       window.setLobbyChallengeOpen(document.getElementById('challenge-panel').hidden);
+      if (!document.getElementById('challenge-panel').hidden) document.getElementById('host').focus();
+    });
+    const closeChallenge = () => {
+      window.setLobbyChallengeOpen(false);
+      document.getElementById('challenge').focus();
+    };
+    document.getElementById('challenge-back').addEventListener('click', closeChallenge);
+    document.getElementById('challenge-panel').addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeChallenge(); }
     });
   </script>
   <script src="./settings.js"></script>
   <script src="./peer-config.js"></script>
   <script src="./network.js"></script>
   <script src="./connection.js"></script>
+  <script src="./social.js"></script>
   <script src="./mobile.js"></script>
   <script src="./menu-flights.js"></script>
   <script src="./game.js" onload="main()"></script>
