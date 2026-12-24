@@ -623,7 +623,8 @@ public final class GameRenderer implements Disposable {
             centered(post.heading(), 800, 528, 2, GOLD);
             centered(game.getResult().toUpperCase(Locale.ROOT), 800, 490, 4, CREAM);
             centered(game.getReason(), 800, 446, 2, MUTED);
-            centered(post.movesLabel() + "   " + post.scoreLabel(), 800, 412, 2, CREAM);
+            // Online rounds list both rematch choices below the summary; otherwise it sits midway.
+            centered(post.movesLabel() + "   " + post.scoreLabel(), 800, post.online() ? 412 : 380, 2, CREAM);
             if (post.online()) {
                 centered(post.choiceLabel(true), 800, 374, 2, post.own() == Postgame.Choice.NONE ? MUTED : GOLD);
                 centered(post.choiceLabel(false), 800, 348, 2, post.other() == Postgame.Choice.NONE ? MUTED : BLUE);
