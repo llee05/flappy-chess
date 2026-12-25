@@ -10,8 +10,17 @@
   const MEDALS = ['NONE', 'BRONZE', 'SILVER', 'GOLD'];
   const SIDES = ['WHITE', 'BLACK'];
   const text = (key, params) => window.FlappyText ? window.FlappyText.get('progress', key, params) : key;
-  const read = (storage, key) => { try { return storage.getItem(key); } catch { return null; } };
+  // Browsers may deny storage outright (reading window.localStorage throws), leave it out, or
+  // throw on every call; progress then lasts for this visit and the lobby still opens.
+  const local = () => { try { return localStorage || null; } catch { return null; } };
+  const read = (storage, key) => { try { return storage ? storage.getItem(key) : null; } catch { return null; } };
+  /** Saves a value; false when the browser refused it. */
+  const write = (key, value) => {
+    try { const storage = local(); if (!storage) return false; storage.setItem(key, value); return true; } catch { return false; }
+  };
   let catalog = null;
+  // A skin chosen while storage refuses writes; it lasts until the page reloads.
+  let unsavedSkin = null;
 
   const seconds = millis => window.FlappyText
     ? window.FlappyText.get('flight-school', 'score.seconds', {
@@ -30,9 +39,11 @@
     const rows = published.drills.map(drill => {
       const medals = {};
       for (const side of SIDES) {
-        const best = Number(read(storage, BEST_KEY(drill.id, side)));
+        // Only whole milliseconds count, as the game reads them; anything else is no best.
+        const saved = read(storage, BEST_KEY(drill.id, side));
+        const best = /^\+?\d+$/.test(saved ?? '') ? Number(saved) : -1;
         // A best is at least bronze, and silver within the silver target; gold needs a recorded clean run.
-        const fromBest = read(storage, BEST_KEY(drill.id, side)) !== null && best >= 0 ? best <= drill.silver ? 2 : 1 : 0;
+        const fromBest = best >= 0 ? best <= drill.silver ? 2 : 1 : 0;
         medals[side] = MEDALS[Math.max(rank(stored[`${drill.id}.${side}`]), fromBest)];
       }
       return { ...drill, medals };
@@ -43,7 +54,7 @@
     const singles = rows.filter(row => row.single);
     if (singles.length && singles.every(row => SIDES.some(side => row.medals[side] === 'GOLD'))) earned.add('GOLD_SET');
     const skins = published.skins.map(skin => ({ ...skin, unlocked: !skin.unlockedBy || earned.has(skin.unlockedBy) }));
-    const chosen = read(storage, SKIN_KEY);
+    const chosen = unsavedSkin ?? read(storage, SKIN_KEY);
     const equipped = skins.find(skin => skin.id === chosen && skin.unlocked)?.id || 'CLASSIC';
     const medals = rows.flatMap(row => SIDES.map(side => row.medals[side]));
     return {
@@ -83,7 +94,7 @@
   const render = () => {
     const panel = document.getElementById('progress-panel');
     if (!panel || !catalog) return;
-    const state = model(localStorage, catalog);
+    const state = model(local(), catalog);
     panel.dataset.medals = String(state.medals);
     panel.dataset.achievements = state.earned.join(' ');
     panel.dataset.equipped = state.equipped;
@@ -123,7 +134,7 @@
       input.checked = skin.id === state.equipped;
       input.addEventListener('change', () => {
         if (!input.checked || !skin.unlocked) return;
-        try { localStorage.setItem(SKIN_KEY, skin.id); } catch { /* Storage is optional; the choice lasts until reload. */ }
+        unsavedSkin = write(SKIN_KEY, skin.id) ? null : skin.id;
         render();
       });
       const name = text(`skin.${skin.id}.name`);
@@ -143,7 +154,7 @@
       render();
     },
     /** The equipped skin name, or CLASSIC before the catalog arrives. */
-    skin: () => catalog ? model(localStorage, catalog).equipped : 'CLASSIC',
+    skin: () => catalog ? model(local(), catalog).equipped : 'CLASSIC',
     render
   };
 })();

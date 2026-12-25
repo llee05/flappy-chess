@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import vm from 'node:vm';
 import { fixture } from './dom-fixture.mjs';
 
 // The shipped catalog, parsed like GameContent: UTF-8 key=value lines, # comments, \n line breaks.
@@ -97,6 +98,78 @@ test('corrupt, newer and unavailable records never block the lobby', async () =>
   assert.equal(newer.medals, 1);
   const unavailable = window.FlappyProgress.model({ getItem() { throw new Error('denied'); } }, published);
   assert.equal(unavailable.equipped, 'CLASSIC');
+});
+
+// The lobby scripts under a browser storage condition, which defines the page's localStorage global.
+async function lobbyWithStorage(defineStorage) {
+  const page = fixture();
+  const Element = Object.getPrototypeOf(page.byId('progress-panel'));
+  Element.append = function (...nodes) { this.children.push(...nodes); };
+  Element.replaceChildren = function (...nodes) { this.children = [...nodes]; };
+  page.window.FLAPPY_CONTENT = catalog;
+  const context = { window: page.window, document: page.document };
+  defineStorage(context);
+  vm.createContext(context);
+  for (const name of ['text.js', 'progress.js']) {
+    vm.runInContext(await readFile(new URL('../src/main/webapp/' + name, import.meta.url), 'utf8'), context);
+  }
+  return page;
+}
+const denied = () => { throw new Error("SecurityError: Failed to read the 'localStorage' property from 'Window': Access is denied"); };
+const conditions = {
+  denied: context => Object.defineProperty(context, 'localStorage', { get: denied }),
+  missing: () => {}, // No localStorage global at all.
+  empty: context => { context.localStorage = null; },
+  throwing: context => { context.localStorage = { getItem: denied, setItem: denied, removeItem: denied }; }
+};
+
+for (const [condition, defineStorage] of Object.entries(conditions)) {
+  test(`${condition} storage during startup still shows progress and the classic bird`, async () => {
+    const page = await lobbyWithStorage(defineStorage);
+    assert.equal(page.window.FlappyProgress.skin(), 'CLASSIC', 'Before the catalog arrives');
+    // The game publishes its catalog during startup, before Play and Flight School are enabled.
+    page.window.FlappyProgress.setCatalog(JSON.stringify(published));
+    const panel = page.byId('progress-panel');
+    assert.equal(page.byId('progress-medals-body').children.length, 5);
+    assert.equal(panel.dataset.medals, '0');
+    assert.equal(panel.dataset.equipped, 'CLASSIC');
+    assert.equal(page.byId('progress-counts').textContent, 'Medals 0 of 10 · Gold 0 · Achievements 0 of 7');
+    assert.equal(page.byId('skin-equipped').textContent, 'Bird skin: Classic.');
+    assert.equal(page.window.FlappyProgress.skin(), 'CLASSIC');
+    const classic = page.byId('skin-choices').children.find(label => label.dataset.skin === 'CLASSIC').children[0];
+    classic.checked = true;
+    classic.dispatchEvent({ type: 'change' }); // Choosing a skin never throws when it cannot be saved.
+    assert.equal(panel.dataset.equipped, 'CLASSIC');
+  });
+}
+
+test('a skin chosen while storage refuses writes lasts for the visit', async () => {
+  const saved = { 'flappy-chess-progress': record({}, ['FIRST_FLIGHT']) };
+  const page = await lobbyWithStorage(context => {
+    context.localStorage = { getItem: key => saved[key] ?? null, setItem() { throw new Error('QuotaExceededError'); } };
+  });
+  page.window.FlappyProgress.setCatalog(published);
+  const scarf = page.byId('skin-choices').children.find(label => label.dataset.skin === 'SCARF').children[0];
+  scarf.checked = true;
+  scarf.dispatchEvent({ type: 'change' });
+  assert.equal(page.byId('progress-panel').dataset.equipped, 'SCARF');
+  assert.equal(page.window.FlappyProgress.skin(), 'SCARF', 'The game draws the choice this visit');
+  assert.equal(page.byId('skin-equipped').textContent, 'Bird skin: Scarf.');
+});
+
+test('corrupt values of the wrong type count as nothing saved', async () => {
+  const { window } = await lobby();
+  const state = window.FlappyProgress.model(storage({
+    'flappy-chess-progress': '{"schema":1,"medals":{"DASH.WHITE":7,"WEIGHT.WHITE":{"tier":"GOLD"},"RECOVERY.WHITE":null},'
+      + '"achievements":[1,null,{"id":"FIRST_FLIGHT"},"FIRST_FLIGHT"]}',
+    'flappy-chess-skin': '{"skin":"SCARF"}',
+    [best('DASH', 'BLACK')]: 'garbage', [best('WEIGHT', 'BLACK')]: '', [best('RECOVERY', 'BLACK')]: ' 5',
+    [best('DEFEND', 'BLACK')]: '1.5', [best('COURSE', 'BLACK')]: '-40', [best('DEFEND', 'WHITE')]: '+9000'
+  }), published);
+  assert.equal(state.medals, 1, 'Only the whole-millisecond best counts');
+  assert.equal(state.rows.find(row => row.id === 'DEFEND').medals.WHITE, 'BRONZE');
+  assert.deepEqual(state.earned, ['FIRST_FLIGHT', 'FIRST_MEDAL']);
+  assert.equal(state.equipped, 'CLASSIC');
 });
 
 test('the picker lists every skin, explains locked ones and equips only unlocked skins', async () => {
