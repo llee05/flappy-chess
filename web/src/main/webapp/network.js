@@ -193,14 +193,16 @@
       }
       if (connection !== candidate) return;
       if (host) {
-        // The friend's dial failed before opening. Keep the room for their retry.
+        // The friend's dial failed before opening. Keep the room for their retry,
+        // and say so on the room card, which covers the lobby status line.
         connection = null;
         clearTimeout(connectTimeout);
-        status(window.FlappyText.get('network', 'status.friend-retry'));
+        roomState('waiting');
+        roomStatus(window.FlappyText.get('network', 'status.friend-retry'));
         return;
       }
       if (retries < CONNECT_RETRIES && peer && !peer.destroyed && !peer.disconnected) {
-        status(window.FlappyText.get('network', 'status.retry', { attempt: retries + 2, total: CONNECT_RETRIES + 1 }));
+        inviteStatus(window.FlappyText.get('network', 'status.retry', { attempt: retries + 2, total: CONNECT_RETRIES + 1 }));
         const room = candidate.peer, metadata = candidate.metadata, dialer = peer;
         setTimeout(() => {
           if (ended || started || peer !== dialer || dialer.destroyed) return;
@@ -268,7 +270,7 @@
 
     currentPeer.on('open', () => {
       if (peer !== currentPeer || !searching || started || ended) return;
-      status('Searching for an online opponent...');
+      status(FlappyText.get('lobby', 'status.searching'));
       scheduleHostWait();
     });
 

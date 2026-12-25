@@ -225,22 +225,25 @@ async function connection({ host = false } = {}) {
   await Promise.resolve();
   peers[0].emit('open');
   const due = delay => { for (const task of timeouts.splice(0).filter(task => task.delay === delay)) task.callback(); };
-  return { network, element, dataset, peers, dials, timeouts, starts, reloads, channel, due };
+  return { network, element, dataset, peers, dials, timeouts, starts, reloads, channel, due, FlappyText };
 }
 
 test('a guest whose data channel fails before the match redials twice, then explains', async () => {
-  const { element, dials, due, starts } = await connection();
+  const { element, dataset, dials, due, starts, FlappyText } = await connection();
   assert.equal(dials.length, 1);
   dials[0].emit('error', { type: 'negotiation-failed' });
   dials[0].emit('close');
-  assert.match(element('status').textContent, /Retrying \(2 of 3\)/);
+  // The invite card covers the lobby, so the retry is reported on the card the friend is looking at.
+  assert.equal(element('invite-card').hidden, false);
+  assert.equal(dataset.roomState, 'joining');
+  assert.equal(element('invite-status').textContent, FlappyText.get('network', 'status.retry', { attempt: 2, total: 3 }));
   assert.equal(element('connection-failure').hidden, true, 'No failure while retrying');
   due(1000);
   assert.equal(dials.length, 2);
   assert.equal(dials[1].peer, room);
   assert.equal(JSON.stringify(dials[1].metadata), JSON.stringify({ app: 'flappy-chess', protocol }));
   dials[1].emit('close');
-  assert.match(element('status').textContent, /Retrying \(3 of 3\)/);
+  assert.equal(element('invite-status').textContent, FlappyText.get('network', 'status.retry', { attempt: 3, total: 3 }));
   due(1000);
   dials[2].emit('close');
   assert.equal(element('connection-failure').hidden, false);
@@ -250,12 +253,16 @@ test('a guest whose data channel fails before the match redials twice, then expl
 });
 
 test('a room creator keeps the room open for a friend whose first dial failed', async () => {
-  const { network, peers, channel, element, starts } = await connection({ host: true });
+  const { network, peers, channel, element, dataset, starts, FlappyText } = await connection({ host: true });
   const first = channel('guest'), second = channel('guest');
   peers[0].emit('connection', first);
+  assert.equal(dataset.roomState, 'connecting');
   first.emit('close');
   assert.equal(element('connection-failure').hidden, true);
-  assert.match(element('status').textContent, /Keep this room open/);
+  // The room card covers the lobby, so the creator reads the retry there, back in the waiting state.
+  assert.equal(element('share-room').hidden, false);
+  assert.equal(dataset.roomState, 'waiting');
+  assert.equal(element('room-status').textContent, FlappyText.get('network', 'status.friend-retry'));
   peers[0].emit('connection', second);
   assert.equal(second.sent.length, 0, 'The retry is accepted, not rejected as a third player');
   second.open = true;
