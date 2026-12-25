@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
-import { desktopBirdY, flyToRank } from './flight.mjs';
+import { desktopBird, desktopBirdY, flyToRank } from './flight.mjs';
 import { checkLayoutMatrix, layoutProblems } from './mobile.mjs';
 
 // White promotes on e8 and mates: the pawn starts under e8, above the bird's e2 start.
@@ -11,6 +11,13 @@ const failed = page => page.evaluate("document.getElementById('connection-failur
 const failureText = page => page.evaluate("document.getElementById('failure-message').textContent");
 const notice = page => page.evaluate("(() => { const n = document.getElementById('network-interruption'); return n.hidden ? '' : n.textContent; })()");
 const badge = page => page.evaluate("document.getElementById('network-health').textContent");
+// True when a touch at the element's center would land on that element.
+const hitTarget = selector => `(() => {
+  const element = document.querySelector(${JSON.stringify(selector)});
+  const rect = element?.getBoundingClientRect();
+  if (!rect?.width || !rect.height) return false;
+  return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+})()`;
 const summary = page => page.evaluate(`(() => { const s = document.getElementById('match-summary');
   return { ...s.dataset, promotion: String(s.textContent.includes('Choose promotion')) }; })()`);
 
@@ -56,14 +63,23 @@ const setHidden = (page, hidden) => page.evaluate(`(() => {
 const freeze = async page => { await page.send('Debugger.enable'); await page.send('Debugger.pause'); };
 const thaw = page => page.send('Debugger.resume');
 
-// Black rests against the top edge above e8 and would bump White's pawn loose,
-// so the guest steers its bird toward the h-file first.
-async function clearTheEFile(guest) {
+// Board x of the e-file's center, where White's bird starts and the pawn waits.
+const E_FILE = 450;
+
+// Black rests against the top edge above e8, where it would bump White's pawn
+// loose, so the guest holds right until the creator's board shows Black clear of
+// the e-file (center at least 150px from it), however slowly frames arrive.
+async function clearTheEFile(host, guest) {
   const touch = touchControls(guest);
   await touch.down('[data-hold="D"]');
-  await sleep(1200);
-  await touch.up();
-  await sleep(600);
+  try {
+    await host.until(async () => {
+      const black = await desktopBird(host, false);
+      return black !== null && Math.abs(black.x - E_FILE) >= 150;
+    }, 'steering Black clear of the e-file');
+  } finally {
+    await touch.up();
+  }
 }
 
 async function flyToPromotion(host) {
@@ -74,30 +90,32 @@ async function flyToPromotion(host) {
     if ((await summary(host)).carrier !== 'White') {
       await flyToRank(host, { birdY, flap, white: true, top: 100, bottom: 200, label: 'flying White to e7' });
       await carry();
-      await sleep(300);
-      if ((await summary(host)).carrier !== 'White') continue;
+      try {
+        await host.until(async () => (await summary(host)).carrier === 'White', 'picking up the e7 pawn', 2000);
+      } catch { continue; /* The pickup landed outside e7; fly there again. */ }
     }
-    // Touching the top edge bumps the piece loose, and a carried pawn lifts the
-    // bird about 90px per flap. Flap only from low enough that the peak stays
-    // clear of the edge, then drop just after a peak inside rank 8, where the
-    // bird is barely moving and input latency cannot carry it out of the square.
-    let ready = false, previous = null, lastFlap = 0;
-    const climbing = Date.now();
-    while (!ready && Date.now() - climbing < 8000) {
+    // The board's top edge stops a rising bird without loosening its piece, so
+    // White hovers there: a flap whenever it is not climbing keeps its center
+    // within rank 8. Being in the square is then a steady state rather than a
+    // brief peak, and slow frames or late inputs cannot carry the drop onto e7.
+    // The drop is sent only after the bird is seen near the edge, and flapping
+    // continues until the creator's board reports the promotion choice.
+    let previous = null, lastFlap = 0, dropped = false;
+    const hovering = Date.now();
+    let outcome = null;
+    while (!outcome && Date.now() - hovering < 15000) {
+      const state = await summary(host);
+      if (state.promotion === 'true') { outcome = 'promotion'; break; }
+      if (dropped && state.carrier !== 'White') { outcome = 'cancelled'; break; }
       const y = await birdY();
       if (y === null) continue;
-      const falling = previous !== null && y > previous + 1;
       const rising = previous !== null && y < previous - 1;
-      ready = falling && previous < 92 && previous > 30;
-      if (!ready && !rising && y >= 120 && Date.now() - lastFlap > 350) { await flap(); lastFlap = Date.now(); }
       previous = y;
+      if (!dropped && y < 60) { await carry(); dropped = true; continue; }
+      if (!rising && Date.now() - lastFlap > 250) { await flap(); lastFlap = Date.now(); }
     }
-    if (!ready) continue;
-    await carry();
-    try {
-      await host.until(async () => (await summary(host)).promotion === 'true', 'waiting for the promotion choice', 2000);
-      return;
-    } catch { /* The drop landed on e7, which cancels the pickup; try again. */ }
+    if (outcome === 'promotion') return;
+    // A drop that landed on e7 cancels the pickup; one that never left keeps carrying. Try again.
   }
   throw new Error('Could not reach the promotion square');
 }
@@ -149,12 +167,13 @@ export async function checkReliability(browser) {
     assert.equal(await host.evaluate("document.getElementById('failure-title').textContent"), 'CONNECTION ENDED');
     await thaw(guest);
     await guest.until(() => failed(guest), 'ending the match for the returning guest', 30000);
+    await Promise.all([host.close(), guest.close()]);
   }
 
   // 3. A disconnect while the creator chooses a promotion freezes the choice.
   {
     const { host, guest } = await room(browser, { fen: PROMOTION_MATE });
-    await clearTheEFile(guest);
+    await clearTheEFile(host, guest);
     await flyToPromotion(host);
     await guest.until(() => guest.evaluate("document.getElementById('mobile-dialog-note').textContent === 'Your opponent is choosing a piece.'"),
       'showing the guest that White is choosing');
@@ -171,19 +190,22 @@ export async function checkReliability(browser) {
     assert.equal(after.moves, before.moves);
     assert.equal(after.clock, before.clock, 'Clocks stop with the connection');
     await host.screenshot('online-promotion-disconnected');
+    await Promise.all([host.close(), guest.close()]);
   }
 
   // 4. A rematch request cannot start a round once the other player has gone.
   {
     const { host, guest } = await room(browser, { fen: PROMOTION_MATE });
     const touch = touchControls(guest);
-    await clearTheEFile(guest);
+    await clearTheEFile(host, guest);
     await flyToPromotion(host);
     await host.press('KeyQ', 'q', 81);
     await guest.until(() => guest.evaluate("document.getElementById('history-summary').dataset.ended === 'true'"), 'synchronizing the promotion mate');
     await guest.until(() => guest.evaluate("!document.getElementById('mobile-result').hidden"), 'showing the guest result');
     await sleep(600);
     await checkLayoutMatrix(guest, 'the online result');
+    // Tap only once the restored phone layout puts the button under its own center.
+    await guest.until(() => guest.evaluate(hitTarget('#mobile-result [data-key="R"]')), 'laying out the guest result for a tap');
     await touch.tap('#mobile-result [data-key="R"]');
     await host.until(() => host.evaluate("/rematch/i.test(document.getElementById('network-status').textContent)"), 'delivering the guest rematch request');
     await host.press('Escape', 'Escape', 27);
@@ -193,6 +215,7 @@ export async function checkReliability(browser) {
     await sleep(800);
     assert.equal(await guest.evaluate("document.getElementById('series-summary').dataset.round"), '1', 'No round starts after a disconnect');
     assert.equal(await guest.evaluate("document.getElementById('history-summary').dataset.ended"), 'true');
+    await Promise.all([host.close(), guest.close()]);
   }
   console.log('Reliability checks passed: away and frozen tabs, quality warnings, host recovery, promotion and rematch disconnects.');
 }

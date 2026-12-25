@@ -16,6 +16,9 @@
   // A guest whose data channel fails before the match starts dials the room again.
   const CONNECT_RETRIES = 2;
   const CONNECT_RETRY_DELAY = 1000;
+  // Chromium can drop the first message sent on a data channel that has just opened on the
+  // answering side, so a room creator repeats the start until the friend's game answers.
+  const START_REPEAT = 500;
   let startGame, receive, closed, pulse;
   let peer, connection, timer, connectTimeout, started = false, ended = false;
   let searching = false, searchId = '', searchTimer, slotTimer, confirmTimer, activeCandidate = null;
@@ -172,11 +175,20 @@
   function attach(candidate, host, retries = 0) {
     connection = candidate;
     candidate.on('data', handleMatchData);
+    let answered = false;
+    candidate.on('data', () => { answered = true; });
     const startHost = () => {
       if (ended) { candidate.close(); return; }
-      try {
-        candidate.send(JSON.stringify({ type: 'match-start', protocol: PROTOCOL }));
-      } catch {}
+      const start = () => {
+        try {
+          candidate.send(JSON.stringify({ type: 'match-start', protocol: PROTOCOL }));
+        } catch {}
+      };
+      start();
+      const repeat = setInterval(() => {
+        if (answered || ended || connection !== candidate || !candidate.open) clearInterval(repeat);
+        else start();
+      }, START_REPEAT);
       finalizeMatch(candidate, host, false);
     };
     if (host) {
@@ -193,14 +205,16 @@
       }
       if (connection !== candidate) return;
       if (host) {
-        // The friend's dial failed before opening. Keep the room for their retry.
+        // The friend's dial failed before opening. Keep the room for their retry,
+        // and say so on the room card, which covers the lobby status line.
         connection = null;
         clearTimeout(connectTimeout);
-        status(window.FlappyText.get('network', 'status.friend-retry'));
+        roomState('waiting');
+        roomStatus(window.FlappyText.get('network', 'status.friend-retry'));
         return;
       }
       if (retries < CONNECT_RETRIES && peer && !peer.destroyed && !peer.disconnected) {
-        status(window.FlappyText.get('network', 'status.retry', { attempt: retries + 2, total: CONNECT_RETRIES + 1 }));
+        inviteStatus(window.FlappyText.get('network', 'status.retry', { attempt: retries + 2, total: CONNECT_RETRIES + 1 }));
         const room = candidate.peer, metadata = candidate.metadata, dialer = peer;
         setTimeout(() => {
           if (ended || started || peer !== dialer || dialer.destroyed) return;
@@ -268,7 +282,7 @@
 
     currentPeer.on('open', () => {
       if (peer !== currentPeer || !searching || started || ended) return;
-      status('Searching for an online opponent...');
+      status(FlappyText.get('lobby', 'status.searching'));
       scheduleHostWait();
     });
 
@@ -610,6 +624,13 @@
       });
       peer.on('connection', candidate => {
         const compatible = candidate.metadata?.app === 'flappy-chess' && candidate.metadata?.protocol === PROTOCOL;
+        // A friend whose dial failed before opening dials again from the same peer, possibly
+        // before this side has seen that dial fail. The new dial replaces the unopened one.
+        if (host && compatible && connection && !started && !connection.open && candidate.peer === connection.peer) {
+          const stale = connection;
+          connection = null;
+          try { stale.close(); } catch {}
+        }
         if (!host || connection || !compatible) {
           const reject = () => {
             try {
@@ -622,6 +643,7 @@
           else candidate.on('open', reject);
           return;
         }
+        clearTimeout(connectTimeout);
         connectTimeout = setTimeout(() => fail(FlappyText.get('lobby', 'error.friendTimeout')), 30000);
         roomState('connecting');
         roomStatus(FlappyText.get('lobby', 'room.connecting'));

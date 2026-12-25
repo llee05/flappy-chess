@@ -377,4 +377,8 @@ export async function checkLayoutMatrix(page, label, { advance = async () => {} 
   }
   if (insets) await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } });
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+  // Callers tap right after this returns, so wait until the restored phone layout is in place.
+  await until(async () => { await advance(); return evaluate(`innerWidth === 390 && innerHeight === 844
+    && document.body.classList.contains('mobile') && (!document.body.dataset.game || Math.abs(document.getElementById('canvas').width
+    - document.getElementById('canvas').getBoundingClientRect().width) < 1)`); }, `restoring ${label} to 390x844`);
 }
