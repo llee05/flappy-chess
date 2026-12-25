@@ -15,12 +15,17 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
+import com.example.flappychess.controller.PeerMatch;
+import com.example.flappychess.controller.Postgame;
 import com.example.flappychess.controller.PostgameReview;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.ChessController.CompletedMove;
 import com.example.flappychess.model.Birb;
+import com.example.flappychess.model.BirdSkin;
 import com.github.bhlangonijr.chesslib.Piece;
 import com.github.bhlangonijr.chesslib.PieceType;
 import com.github.bhlangonijr.chesslib.Side;
@@ -40,6 +45,14 @@ public final class GameRenderer implements Disposable {
     static final float SQUARE_HEIGHT = 78;
     static final float BOARD_WIDTH = SQUARE_WIDTH * 8;
     static final float BOARD_HEIGHT = SQUARE_HEIGHT * 8;
+    /**
+     * Scored-summary text in the right-hand panel: first line top, lowest allowed line top (the last
+     * line ends 4px above the top of the bird portrait, which reaches y 512), usual spacing.
+     */
+    static final float PANEL_SUMMARY_TOP = 700;
+    static final float PANEL_PORTRAIT_TOP = 460 + 8 * 6.5f;
+    static final float PANEL_SUMMARY_LAST = PANEL_PORTRAIT_TOP + 4 + PixelFont.GLYPH_HEIGHT * 2;
+    static final float PANEL_LINE_SPACING = 26;
     private static final Color LIGHT = Color.valueOf("ffe9c3");
     private static final Color LIGHT_EDGE = Color.valueOf("dfc69e");
     private static final Color LIGHT_SHINE = Color.valueOf("fff0cf");
@@ -75,6 +88,8 @@ public final class GameRenderer implements Disposable {
     private final Texture scrollArtwork = new Texture(Gdx.files.internal("images/game-scrolls.png"));
     private final ActionFeedback feedback = new ActionFeedback();
     private final PostgameReview review = new PostgameReview();
+    private final GameContent matchText = new GameContent("match");
+    private PeerMatch.Rematch rematch;
     // A fixed raster gives shapes, lettering, and sprites the same two-logical-pixel grid.
     private final FrameBuffer canvas = new FrameBuffer(Pixmap.Format.RGBA8888, 800, 400, false);
     private final TextureRegion canvasImage;
@@ -83,6 +98,10 @@ public final class GameRenderer implements Disposable {
     private ChessBoardView displayBoard;
     private boolean boardOnly;
     private boolean reducedMotion;
+    private boolean inviteAvailable;
+    private final GameContent onboarding = new GameContent("onboarding");
+    private final GameContent progressText = new GameContent("progress");
+    private BirdSkin whiteSkin = BirdSkin.CLASSIC, blackSkin = BirdSkin.CLASSIC;
 
     public GameRenderer() { this(false); }
 
@@ -110,12 +129,16 @@ public final class GameRenderer implements Disposable {
         this.reducedMotion = reducedMotion;
         feedback.setReducedMotion(reducedMotion);
     }
+    /** Whether a finished lesson can offer a friend match; only the browser lobby has online rooms. */
+    public void setInviteAvailable(boolean available) { inviteAvailable = available; }
     public Vector2 unproject(int x, int y) { return viewport.unproject(new Vector2(x, y)); }
     public void toggleSound() { feedback.toggleSound(); }
     public void setSoundEnabled(boolean enabled) { feedback.setSoundEnabled(enabled); }
     public boolean isSoundEnabled() { return feedback.isSoundEnabled(); }
     public String feedbackMessage() { return feedback.message(); }
     public PostgameReview getReview() { return review; }
+    /** Online rematch choices for the result panel; local and solo rounds pass nothing. */
+    public void setRematch(PeerMatch.Rematch rematch) { this.rematch = rematch; }
     public boolean isPlayAgainAt(Vector2 point) {
         return school != null ? inside(point, 650, 260, 300, 60) : inside(point, 584, 260, 208, 60);
     }
@@ -142,9 +165,15 @@ public final class GameRenderer implements Disposable {
         if (school == null) return Keys.UNKNOWN;
         if (inside(point, 172, 112, 224, 28)) return Keys.TAB;
         if (inside(point, 172, 80, 224, 28)) return Keys.R;
-        if (school.canScore() && inside(point, 172, 48, 224, 28)) return Keys.F;
+        if (school.getDrill() != FlightSchool.Drill.DELIVERIES && inside(point, 172, 48, 224, 28)) return Keys.F;
         if (school.canScore() && inside(point, 172, 16, 224, 28)) return Keys.T;
-        if (school.isFinished()) {
+        if (school.offersMatchSteps()) {
+            if (inviteAvailable && inside(point, 580, 408, 440, 56)) return Keys.I;
+            if (inside(point, 580, 336, 440, 56)) return Keys.C;
+            if (inside(point, 580, 256, 440, 64)) return Keys.ENTER;
+            if (inside(point, 584, 172, 208, 48)) return Keys.R;
+            if (inside(point, 808, 172, 208, 48)) return Keys.TAB;
+        } else if (school.isFinished()) {
             if (inside(point, 584, 340, 208, 50)) return Keys.R;
             if (inside(point, 808, 340, 208, 50)) return Keys.TAB;
         }
@@ -303,7 +332,7 @@ public final class GameRenderer implements Disposable {
             stepped(172, 80, 224, 28, CARD, GOLD);
             if (school.getDrill() != FlightSchool.Drill.DELIVERIES) {
                 stepped(172, 48, 224, 28, CARD, GOLD);
-                stepped(172, 16, 224, 28, CARD, GOLD);
+                if (school.canScore()) stepped(172, 16, 224, 28, CARD, GOLD);
                 stepped(1212, 196, 224, 160, PANEL, GOLD);
             }
         }
@@ -350,10 +379,11 @@ public final class GameRenderer implements Disposable {
         drawBirdSprite(Side.BLACK, 284, 464, 6.5f, false, 0);
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
         if (school != null && school.canScore()) {
-            float y = 694;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float y = PANEL_SUMMARY_TOP, spacing = panelLineSpacing(lines.length);
+            for (String line : lines) {
                 text(line, 1228, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         } else drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
@@ -368,6 +398,16 @@ public final class GameRenderer implements Disposable {
                 lessonText(school.controls(false), 330, CREAM, 1220, 16);
             }
         }
+    }
+
+    /**
+     * Spacing for the scored summary in the right-hand panel (1212..1436 x 492..714). Short summaries
+     * keep the usual spacing; long ones tighten so the last line stays inside the panel, above the
+     * bird portrait below it.
+     */
+    static float panelLineSpacing(int lines) {
+        if (lines <= 1) return PANEL_LINE_SPACING;
+        return Math.min(PANEL_LINE_SPACING, (PANEL_SUMMARY_TOP - PANEL_SUMMARY_LAST) / (lines - 1));
     }
 
     private float lessonText(String value, float y, Color color) {
@@ -544,8 +584,14 @@ public final class GameRenderer implements Disposable {
         return step == 3 ? 1 : step;
     }
 
+    /** Cosmetic skins for birds controlled on this device; the other bird stays {@link BirdSkin#CLASSIC}. */
+    public void setBirdSkins(BirdSkin white, BirdSkin black) {
+        whiteSkin = white == null ? BirdSkin.CLASSIC : white;
+        blackSkin = black == null ? BirdSkin.CLASSIC : black;
+    }
+
     private void drawBirdSprite(Side side, float x, float y, float scale, boolean left, int frame) {
-        TextureRegion sprite = sprites.bird(side, frame);
+        TextureRegion sprite = sprites.bird(side, frame, side == Side.WHITE ? whiteSkin : blackSkin);
         batch.draw(sprite, snap(x + (left ? 8 : -8) * scale), snap(y - 8 * scale),
                 (left ? -16 : 16) * scale, 16 * scale);
     }
@@ -562,6 +608,7 @@ public final class GameRenderer implements Disposable {
     }
 
     private void schoolOverlay() {
+        if (school.offersMatchSteps()) { matchStepsOverlay(); return; }
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
         stepped(532, 216, 536, school.isScored() ? 520 : 368, PANEL, EDGE);
@@ -575,9 +622,11 @@ public final class GameRenderer implements Disposable {
         lessonText(school.instruction(), school.isScored() ? 655 : 480, CREAM, 564, 34);
         if (school.isScored()) {
             float y = 580;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float spacing = Math.min(26, 176f / Math.max(1, lines.length - 1));
+            for (String line : lines) {
                 centered(line, 800, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         }
         centered(school.text("nav.retry"), 688, 372, 2, INK);
@@ -586,9 +635,40 @@ public final class GameRenderer implements Disposable {
         batch.end();
     }
 
+    /** A finished lesson: real-match next steps first, then repeating or choosing another drill. */
+    private void matchStepsOverlay() {
+        beginShapes();
+        rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
+        stepped(532, 148, 536, 500, PANEL, EDGE);
+        outline(544, 160, 512, 476, 2, CARD);
+        if (inviteAvailable) stepped(580, 408, 440, 56, BLUE, INK);
+        stepped(580, 336, 440, 56, BLUE, INK);
+        stepped(580, 256, 440, 64, MINT, INK);
+        stepped(584, 172, 208, 48, CARD, EDGE);
+        stepped(808, 172, 208, 48, CARD, EDGE);
+        shapes.end();
+        batch.begin();
+        centered(school.title(), 800, 612, 2, GOLD);
+        lessonText(school.instruction(), 572, CREAM, 564, 34);
+        centered(onboarding.get("next.heading"), 800, 500, 2, MUTED);
+        if (inviteAvailable) matchStep("next.key.friend", onboarding.get("next.friend"), 408, 56);
+        matchStep("next.key.computer", onboarding.get("next.computer"), 336, 56);
+        matchStep("next.key.local", school.text("nav.play"), 256, 64);
+        centered(school.text("nav.retry"), 688, 203, 2, CREAM);
+        centered(school.text("nav.next"), 912, 203, 2, CREAM);
+        batch.end();
+    }
+
+    private void matchStep(String keyLabel, String label, float y, float height) {
+        float top = y + height / 2 + 7;
+        text(onboarding.get(keyLabel), 596, top, 2, PANEL);
+        centered(label, 820, top, 2, INK);
+    }
+
     private void overlay(GameSession game) {
         if (school != null) { schoolOverlay(); return; }
         boolean ended = game.isGameOver();
+        Postgame post = !ended ? null : rematch == null ? Postgame.of(game) : Postgame.of(game, rematch);
         beginShapes();
         rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, VEIL);
         stepped(532, 216, 536, 368, PANEL, EDGE);
@@ -597,25 +677,42 @@ public final class GameRenderer implements Disposable {
         star(1030, 548, 4, GOLD);
         rect(764, 554, 72, 4, GOLD);
         if (ended) {
+            rect(584, 422, 432, 2, CARD);
             stepped(584, 260, 208, 60, MINT, INK);
             stepped(808, 260, 208, 60, BLUE, INK);
+            // Key caps keep the keyboard shortcut visible beside each action.
+            outline(594, 280, 24, 24, 2, INK);
+            outline(818, 280, 24, 24, 2, INK);
+            if (post.own() != Postgame.Choice.NONE) {
+                outline(post.own() == Postgame.Choice.AGAIN ? 576 : 800, 252, 224, 76, 4, GOLD);
+            }
         } else {
             for (int i = 0; i < 4; i++) stepped(584 + i * 112, 278, 96, 118, CARD, EDGE);
         }
         shapes.end();
         batch.begin();
-        centered(ended ? "ROUND " + game.getSeries().round() + " COMPLETE" : "LEVEL UP", 800, 528, 2, GOLD);
-        centered(ended ? game.getResult().toUpperCase(Locale.ROOT) : "PROMOTION", 800, 486, 4, CREAM);
-        centered(ended ? game.getReason() : "Choose a piece. The clock is running.", 800, 434, 2, MUTED);
         if (ended) {
-            centered("PLAY AGAIN", 688, 298, 2, INK);
-            centered("SWAP COLORS", 912, 298, 2, INK);
+            centered(post.heading(), 800, 528, 2, GOLD);
+            centered(game.getResult().toUpperCase(Locale.ROOT), 800, 490, 4, CREAM);
+            centered(game.getReason(), 800, 446, 2, MUTED);
+            // Online rounds list both rematch choices below the summary; otherwise it sits midway.
+            centered(post.movesLabel() + "   " + post.scoreLabel(), 800, post.online() ? 412 : 380, 2, CREAM);
+            if (post.online()) {
+                centered(post.choiceLabel(true), 800, 374, 2, post.own() == Postgame.Choice.NONE ? MUTED : GOLD);
+                centered(post.choiceLabel(false), 800, 348, 2, post.other() == Postgame.Choice.NONE ? MUTED : BLUE);
+            }
+            text("R", 601, 299, 2, INK);
+            text("X", 825, 299, 2, INK);
+            centered(matchText.get("overlay.playAgain"), 700, 298, 2, INK);
+            centered(matchText.get("overlay.swap"), 924, 298, 2, INK);
         } else {
+            centered(matchText.get("overlay.promotion.heading"), 800, 528, 2, GOLD);
+            centered(matchText.get("overlay.promotion.title"), 800, 486, 4, CREAM);
+            centered(matchText.get("overlay.promotion.note"), 800, 434, 2, MUTED);
             PieceType[] options = {PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT};
-            String[] labels = {"Q QUEEN", "R ROOK", "B BISHOP", "N KNIGHT"};
             for (int i = 0; i < options.length; i++) {
                 drawPiece(Piece.make(game.getChess().getSideToMove(), options[i]), 632 + i * 112, 352, 4);
-                centered(labels[i], 632 + i * 112, 306, 2, GOLD);
+                centered(matchText.get("overlay.promotion." + options[i].name()), 632 + i * 112, 306, 2, GOLD);
             }
         }
         batch.end();
@@ -671,7 +768,7 @@ public final class GameRenderer implements Disposable {
     private void setupOverlay(MatchSetup setup) {
         beginShapes();
         drawMenuSky();
-        stepped(492, 146, 616, 510, PANEL, EDGE);
+        stepped(492, 96, 616, 560, PANEL, EDGE);
         stepped(580, 500, 216, 44, CARD, EDGE);
         stepped(804, 500, 216, 44, CARD, EDGE);
         stepped(580, 430, 440, 50, CARD, EDGE);
@@ -679,6 +776,7 @@ public final class GameRenderer implements Disposable {
         stepped(650, 260, 300, 60, MINT, INK);
         stepped(580, 196, 216, 40, CARD, EDGE);
         stepped(804, 196, 216, 40, CARD, EDGE);
+        stepped(580, 140, 440, 40, CARD, EDGE);
         float[] focus = switch (setup.focus()) {
             case OPPONENT -> new float[] {580, 500, 216, 44};
             case COLOR -> new float[] {804, 500, 216, 44};
@@ -686,6 +784,7 @@ public final class GameRenderer implements Disposable {
             case INCREMENT -> new float[] {580, 354, 440, 50};
             case CHESS -> new float[] {580, 196, 216, 40};
             case FLIGHT -> new float[] {804, 196, 216, 40};
+            case SKIN -> new float[] {580, 140, 440, 40};
             case START -> new float[] {650, 260, 300, 60};
         };
         outline(focus[0] - 4, focus[1] - 4, focus[2] + 8, focus[3] + 8, 3, GOLD_BRIGHT);
@@ -702,7 +801,12 @@ public final class GameRenderer implements Disposable {
         centered("START", 800, 298, 2, INK);
         centered("CHESS " + setup.chessLabel(), 688, 224, setup.chessLabel().length() > 7 ? 1 : 2, CREAM);
         centered("FLIGHT " + setup.flightLabel(), 912, 224, 2, CREAM);
-        centered("ENTER STARTS - TAB SELECTS", 800, 184, 2, MUTED);
+        // The equipped skin on the bird it will dress, as the match draws it.
+        batch.draw(sprites.bird(setup.skinSide(), 0, setup.skin()), 594, 144, 32, 32);
+        centered(progressText.format("skins.setup",
+                "skin", progressText.get(setup.skin().nameKey()).toUpperCase(Locale.ROOT),
+                "unlocked", setup.skinCount(), "total", BirdSkin.values().length), 820, 167, 2, GOLD);
+        centered("ENTER STARTS - TAB SELECTS", 800, 128, 2, MUTED);
         batch.end();
     }
 

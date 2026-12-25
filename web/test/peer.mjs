@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { withBrowser, sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
+import { checkReliability } from './reliability.mjs';
+import { checkConnectionRetry } from './retry.mjs';
+import { checkSocial } from './social.mjs';
+import { checkOnlineProgress } from './progress.mjs';
 
 await withBrowser(async browser => {
   const host = await browser.page();
@@ -105,14 +109,33 @@ await withBrowser(async browser => {
   await guest.until(() => guest.evaluate("document.getElementById('action-feedback').textContent.startsWith('Illegal drop')"), 'synchronizing invalid-drop feedback');
   assert.equal((await summary(guest)).carrier, 'White');
   await guest.screenshot('online-illegal-drop');
-  await flyToRank(host, { birdY: hostBirdY(true), flap: () => host.press('Space', ' ', 32),
-    white: true, top: 500, bottom: 600, label: 'flying White to e3' });
-  await host.press('KeyE', 'e', 69);
+  // A slow runner can deliver the drop after the bird has fallen back to e2, which
+  // only cancels the pickup. The creator's board shows which happened; pick up and fly again.
+  const flyWhite = (top, bottom, label) => flyToRank(host, { birdY: hostBirdY(true), flap: () => host.press('Space', ' ', 32),
+    white: true, top, bottom, label });
+  for (let attempt = 1; ; attempt++) {
+    await flyWhite(500, 600, 'flying White to e3');
+    await host.press('KeyE', 'e', 69);
+    await host.until(async () => { const state = await summary(host); return state.lastMove || state.carrier !== 'White'; },
+      'dropping White on e3');
+    if ((await summary(host)).lastMove) break;
+    assert(attempt < 4, 'Could not drop White on e3');
+    await flyWhite(600, 700, 'flying White back to e2');
+    await host.press('KeyE', 'e', 69);
+    await host.until(async () => (await summary(host)).carrier === 'White', 'picking up the e2 pawn again', 2000).catch(() => {});
+  }
   await guest.until(async () => (await summary(guest)).lastMove === 'e3', 'synchronizing White move');
   assert.equal((await summary(host)).turn, 'Black');
   assert.equal((await summary(guest)).turn, 'Black');
-  await sleep(2000);
-  assert.equal(await guest.evaluate("document.getElementById('action-feedback').textContent"), '', 'Repeated snapshots must not replay expired feedback');
+  // The callout lasts 1.8 s of rendered frames, which a loaded runner draws
+  // slowly. Wait for it to expire, then keep receiving snapshots for a while:
+  // none of them may bring the old feedback back.
+  const feedback = () => guest.evaluate("document.getElementById('action-feedback').textContent");
+  await guest.until(async () => await feedback() === '', 'expiring the delivery feedback', 15000);
+  for (let i = 0; i < 10; i++) {
+    await sleep(150);
+    assert.equal(await feedback(), '', 'Repeated snapshots must not replay expired feedback');
+  }
 
   // Black is now at the top boundary. Flap to the e7 pawn, pick it up,
   // then flap to e6 using the phone guest's single touch pad.
@@ -142,6 +165,7 @@ await withBrowser(async browser => {
   await third.evaluate("document.getElementById('join').click()");
   await third.until(() => failure(third), 'rejecting a third player');
   assert.match(await third.evaluate("document.getElementById('failure-message').textContent"), /already has two players/);
+  await third.close();
   assert.equal(await failure(host), false);
   assert.equal(await failure(guest), false);
 
@@ -167,6 +191,11 @@ await withBrowser(async browser => {
   await advance(100);
   await sleep(200);
   for (const page of [host, guest]) {
+    // Each status line is redrawn on that page's next frame after the other choice arrives.
+    await page.until(async () => {
+      await advance(100);
+      return page.evaluate("/choices differ/i.test(document.getElementById('network-status').textContent)");
+    }, 'showing that the rematch choices differ');
     assert.match(await page.evaluate("document.getElementById('network-status').textContent"), /choices differ/i);
     assert.equal(await page.evaluate("document.getElementById('network-status').getBoundingClientRect().width > 0"), true,
       'Rematch disagreement must be visible');
@@ -196,12 +225,20 @@ await withBrowser(async browser => {
   await guest.evaluate("document.getElementById('leave-room').click()");
   await pumpUntil(guest, "!location.hash && document.getElementById('host')?.disabled === false", 'returning guest to lobby');
   await host.until(() => failure(host), 'notifying host of disconnect');
+  assert.match(await host.evaluate("document.getElementById('failure-message').textContent"), /^Your opponent left the match\./,
+    'Leaving on purpose is named, not reported as a lost connection');
   await host.screenshot('online-disconnected');
   await host.evaluate("document.getElementById('return-lobby').click()");
   await pumpUntil(host, "!document.body?.dataset.game && document.getElementById('host')?.disabled === false", 'returning host to lobby');
+  await checkOnlineProgress([host, guest]);
 
   await guest.evaluate("document.getElementById('room').value = 'flappychess-' + '0'.repeat(32); document.getElementById('join').click()");
   await pumpUntil(guest, "document.getElementById('connection-failure').hidden === false", 'reporting a nonexistent room');
   assert.match(await guest.evaluate("document.getElementById('failure-message').textContent"), /Room not found/);
+  assert.equal(await guest.evaluate("document.getElementById('failure-title').textContent"), 'COULD NOT CONNECT');
+  await Promise.all([host.close(), guest.close()]);
+  await checkConnectionRetry(browser);
+  await checkReliability(browser);
+  await checkSocial(browser);
   console.log(`WebRTC peer checks passed. Screenshots: ${browser.reports}`);
 }, { signaling: true });

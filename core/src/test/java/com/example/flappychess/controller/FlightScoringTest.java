@@ -265,4 +265,29 @@ class FlightScoringTest {
         assertFalse(store.record(DASH, Side.WHITE, 2345));
         assertEquals(-1, store.get(DASH, Side.BLACK));
     }
+
+    @Test void progressNotesFollowEachScoredResultAndNeverAppearInPractice() {
+        ProgressRules progress = new ProgressRules(new ProgressStore(ProgressStorage.memory(), bests));
+        FlightSchool school = new FlightSchool(time::get, bests);
+        school.setListener(progress);
+        school.select(DASH);
+        dash(school); // Untimed practice earns no medal and shows no note.
+        assertTrue(school.isComplete());
+        assertEquals(school.text("score.practice"), school.scoreSummary());
+        press(school, Keys.T);
+        assertFalse(school.scoreSummary().contains("MEDAL")); // Not until the scored run finishes.
+        dash(school);
+        assertTrue(school.isComplete());
+        assertTrue(school.scoreSummary().endsWith("\nNEW BEST!\nNEW GOLD MEDAL!\nNEW SKIN: GOGGLES"), school.scoreSummary());
+        press(school, Keys.R);
+        dash(school);
+        assertTrue(school.scoreSummary().endsWith("\nRUN MEDAL: GOLD\nCHASE YOUR BEST")
+                || school.scoreSummary().endsWith("\nNEW BEST!\nRUN MEDAL: GOLD\nCHASE YOUR BEST"), school.scoreSummary());
+        press(school, Keys.F); // The other gravity has its own medal and unlocks Both ways up.
+        assertFalse(school.scoreSummary().contains("MEDAL"));
+        dash(school);
+        assertTrue(school.isComplete(), school.instruction());
+        assertTrue(school.scoreSummary().endsWith("\nNEW GOLD MEDAL!\nNEW SKIN: FEATHER"), school.scoreSummary());
+        assertEquals(com.example.flappychess.model.Medal.GOLD, progress.store().medal(DASH, Side.BLACK));
+    }
 }

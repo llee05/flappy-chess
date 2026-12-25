@@ -49,18 +49,23 @@ launcher supports solo, local play, and Flight School.
 
 Open the same browser game on a phone or tablet. Touch devices and narrow windows
 automatically show a square board with readable clocks and controls outside it.
-Portrait puts the controls below the board; landscape puts them beside it.
-The layout respects display cutouts and the browser's changing toolbar height.
+Portrait puts the clocks above the board and the controls below it. Landscape
+phones keep the board at full height, with the clocks, Lobby, Sound and lesson
+on the left and the pads on the right. The layout respects display cutouts and
+the browser's changing toolbar height.
 
 Hold **◀ / ▶** to steer, tap **Flap** once per flap, and tap **Pick / drop** to
 carry a piece or deliver it to a legal destination. You can steer and flap with
-multiple fingers at once. Tap **Dash** for a short horizontal burst. White flaps up; Black flaps down. Solo and online games use
+multiple fingers at once. **Pick / drop** never sits beside **Flap**, so a
+missed flap does not drop a piece. Tap **Dash** for a short horizontal burst. White flaps up; Black flaps down. Solo and online games use
 one pad for your bird, including when colors swap. Local games and Flight School
 show a pad for each player.
 
 The in-match HUD shows the two clocks, Lobby and Sound controls, and the current
 Flight School instruction. Promotion and result choices still
-use temporary touch dialogs. Clocks keep running while the page is unfocused.
+use temporary touch dialogs; a dialog ignores a touch that began before it
+appeared or lands in its first moment, so a flapping finger cannot press
+**Play again** by accident. Controls do not zoom on double tap or select text. Clocks keep running while the page is unfocused.
 Interrupted touches, screen rotation, and focus loss release held controls; they
 do not pause clocks.
 
@@ -74,36 +79,51 @@ To play a random opponent online:
 
 1. Open the game and choose **Play** to find a random online match.
 2. Wait in the matchmaking queue while the game claims or joins an open signaling
-   slot, or choose **Cancel search** to return to the lobby.
+   slot, or choose **Cancel search** to return to the lobby. **Invite a friend
+   instead** leaves the queue and creates a private room in one step.
 3. When two players are paired, either player may be assigned White (host) or
    Black (guest) with a standard five-minute clock and no increment; the clock
    starts when both boards are ready.
 
 To play a friend with a private invite link:
 
-1. Open the game, choose **Challenge a Friend**, then **Create a room**.
-2. Choose **Copy room link** and send the link to your friend. Keep the page open.
-3. Your friend opens the link and chooses **Join friend**. The creator plays
+1. Open the game, choose **Challenge a Friend**, then **Create a room**. The room
+   card shows your clock and each waiting state: waiting for your friend, friend
+   connecting, and both players ready.
+2. Choose **Share invite** to send the invite through your device's share sheet.
+   Without one, the invite text and link are copied; without clipboard
+   permission, the link is selected for copying by hand. **Copy room link**
+   copies only the link. Keep the page open.
+3. Your friend opens the link and taps **Join friend** on the invitation card;
+   **Not now** returns to the full lobby. The join field also accepts a bare room
+   code, any invite link, or a pasted invite message. The creator plays
    White and the guest plays Black in round one; the clock starts when both boards are ready.
 
 Online, either keyboard layout controls your own bird: A/D or Left/Right,
 Space or Up, S or Down to dash, and E or Enter. Your opponent controls their own bird. Chess moves,
 legal targets, carried pieces, promotion, clocks, and results synchronize from
-the host. After game over, both players choose **R / Again** to keep colors or
-**X / Swap** to exchange colors. Both must choose the same option to start the
-next round. Scores follow players: one point for a win, half a point for a draw.
+the host. After game over, the result screen shows the result, its reason, the
+move count, the series score from your side, and both players' rematch choices.
+Both players choose **R / Again** to keep colors or **X / Swap** to exchange
+colors, and each sees what the other chose. Both must choose the same option to
+start the next round. Scores follow players: one point for a win, half a point for a draw.
 Local series use the same choices; Player 1 keeps A/D, Space, S, E even when Black,
 and Player 2 keeps the arrow keys and Enter. Disconnection freezes
-the match and offers a return to the lobby. There is no match recovery or host
-migration. Host flight and clocks continue from a monotonic timer when rendering
+the match and offers a return to the lobby. The dialog says why: the opponent
+left, stayed in another tab or app too long, the network route failed, or this
+tab was in the background when the match ended. There is no match recovery or host
+migration. While connecting, before a match starts, a friend whose connection
+fails retries twice and the room creator keeps the room open for them. Host flight and clocks continue from a monotonic timer when rendering
 stops in a hidden tab, including ordinary one-second background timer throttling.
 If the host stops running for more than three seconds (for example, mobile app
 suspension), flight pauses and both players see **Host interrupted**. The guest
 shows this notice when host snapshots stop arriving. On the host's return, a
 two-second recovery notice gives both players time to release controls; old held
 inputs are discarded and flight resumes automatically. Clocks continue throughout,
-including the suspended interval, and can expire normally. A connection silent
-for more than twenty seconds still ends the match. A suspended device can only
+including the suspended interval, and can expire normally. The board shows when
+your opponent switches to another tab or app. After four seconds without a
+reply, the connection badge reads **UNSTABLE** and a countdown shows when the
+match will end; a connection silent for more than twenty seconds still ends the match. A suspended device can only
 update its own display when the browser runs again.
 
 The host is trusted to run the rules and clock, so rooms are intended for
@@ -143,14 +163,19 @@ the Java 17 JDK.
 The local-play smoke check uses Chromium's DevTools protocol without npm
 dependencies. It loads the game under `/flappy-chess/`, exercises pickup/drop,
 keyboard input, coasting after focus loss, resizing, WebGL, and returning to the
-start screen. Mobile checks use real touch events at phone, landscape, and tablet
-sizes to verify simultaneous steering/flapping, single-press flaps, cancelled
+start screen. Mobile checks use real touch events and check the lobby, local,
+solo and online screens at every release size (phones in both orientations with
+notch insets, tablets and desktop windows) for overlap, clipping, safe areas,
+horizontal scrolling and 44px targets. They also verify simultaneous steering/flapping, single-press flaps, cancelled
 touches, focus release, legal delivery, setup, results, and color swaps.
 The peer check uses a local signaling server and real WebRTC data
 channels between a desktop host and a touch-controlled phone guest, verifies
 random matchmaking (pairing two players while a third continues searching, plus
 cancelling a search), exercises moves from both players, rejects a
-third player from an active invite room, and verifies disconnect and missing-room feedback. It does not
+third player from an active invite room, and verifies disconnect and missing-room feedback.
+Reliability checks emulate background and frozen tabs on either side, a
+promotion and a rematch request interrupted by a departing player, and the
+connection warnings. It does not
 contact public signaling or TURN services. Screenshots are saved under
 `web/build/reports/browser/`. Browser checks are separate tasks and both run in CI.
 
@@ -225,7 +250,8 @@ keep the match's time control. The browser remembers your last choice. Flight Sc
 The desktop opens a **New match** setup screen. Use **Up/Down** or **Tab** to
 select an option, **Left/Right** or **Space** to change it, and **Enter** to start.
 The highlighted choice shows keyboard focus. You can also click choices and **Start**.
-Match setup cannot be reopened during play.
+The **Skin** row previews the classic bird and each skin you have unlocked; starting
+the match saves the choice. Match setup cannot be reopened during play.
 
 For solo play in the browser, choose **VS AI**, then pick a chess level; the game
 starts straight away. The picker preselects your last level, and **Back** or
@@ -252,12 +278,23 @@ in [`web/src/main/webapp/stockfish/README.md`](web/src/main/webapp/stockfish/REA
 Choose **Flight School** in the browser for an untimed lesson. Fly to White's E2 pawn, pick it up, and
 deliver it to E3 or E4, then practice Black's reversed gravity with D7 to D6 or
 D5. The lesson highlights the target pawn and allows retries and cancelled
-pickups. After both deliveries, **Enter** or **Play local** starts a regular
-match; **R** repeats the lesson.
+pickups. After both deliveries, the lesson offers a first real match:
+**Enter** or **Play local** starts a regular local match, **C** or **Computer (easy)**
+opens a solo match against the easiest chess and flying levels, and **I** or
+**Invite a friend** returns to the lobby with **Create a room** ready. The computer
+and friend matches start from the lobby's own controls, and the easy choice is not
+saved over your solo settings. **R** repeats the lesson.
+
+Until the pawn lesson is recorded as finished (the `FIRST_FLIGHT` achievement in
+the local progress record), the lobby shows a short **New to Flappy Chess?** card
+with **Start Flight School** and the controls for the input you are using. It is
+never a modal, and every mode stays one tap away. Returning players see only the
+**How chess pieces move** link, which opens the chess moves lesson below.
 
 Flight School also has four independent skill drills. **Tab / Next drill** cycles
-between the pawn lesson, dash timing, heavy cargo, bump recovery, and defending a
-delivery. **1–5** select them directly on a keyboard. **R / Retry** instantly resets
+between the pawn lesson, dash timing, heavy cargo, bump recovery, defending a
+delivery, the combined course, and the chess moves lesson. **1–7** select them
+directly on a keyboard. **R / Retry** instantly resets
 the current exercise, including after a missed target or a ram. **F / Flip gravity**
 restarts a drill with the other bird. Either keyboard layout controls the training
 bird; touch drills use one control pad. The pawn lesson keeps its two-player controls.
@@ -265,7 +302,8 @@ bird; touch drills use one control pad. The pawn lesson keeps its two-player con
 - **Dash timing:** cross the highlighted D1 (White) or D8 (Black) square during an
   active dash. Crossing without a dash, or passing the target, ends the attempt.
 - **Heavy cargo:** pick up the rook at D2 / D7 and legally deliver it to F2 / F7,
-  then repeat with a queen. Both use their normal match weight and flap strength.
+  then repeat with a queen. Both use their normal match weight and flap strength;
+  the instructions compare a light pawn with a heavy queen.
 - **Bump recovery:** a real ram knocks the carried pawn back to D2 / D7. Recover
   after the stun, pick it up again, and deliver to D3 / D6.
 - **Defend the delivery:** keep the pawn carried, evade the incoming leftward ram,
@@ -284,6 +322,14 @@ is also free; other impacts count. Mistakes do not add artificial seconds.
 rook and queen, recovery, then defend. Each leg starts automatically and keeps
 the same gravity direction. In scored mode its timer and counts carry across all
 four legs; **R / Retry** restarts the whole course with one press or tap.
+
+**7** or **Next drill** after the course selects the unscored **chess moves**
+lesson for players new to chess: one legal move each with a pawn, knight, bishop,
+rook, queen and king. The instruction explains how the piece moves; pick it up
+and the board's legal-target diamonds (and red corners for captures) show every
+square chesslib allows. Illegal drops keep the piece carried, and each legal move
+starts the next piece. **F** flips it to Black's side and gravity, and **R**
+starts again from the pawn. Experienced players can skip it entirely.
 
 The fastest successful scored run is saved locally for each drill/course and
 gravity direction, separately from other exercises. Failed and practice runs do
@@ -308,7 +354,13 @@ review, and export shortcuts are unavailable during play. Board feedback remains
 
 The previous move's origin and destination stay highlighted on the board. Move,
 capture, and PGN data are still recorded by the game, but the HUD
-does not expose the move log, review, or export actions.
+does not expose the move log or review actions.
+
+Every finished browser round shows the result, its reason, the move count and the
+series score. **Play again** and **Swap colors** start the next round, **Share
+result** shares a plain-text summary with a link to the game (through the share
+sheet, the clipboard, or selected text), and **Save PGN** downloads the game.
+Shared results never include room codes or names.
 
 Dash bursts horizontally for ten physics steps, with a 1.8-second cooldown from activation.
 Hold a direction to choose it, or dash in your current travel/facing direction.
@@ -346,6 +398,42 @@ including the promotion choice. Invalid drops and cancelled pickups add no time.
 
 Automatic material draws and timeout results use the same possible-mate material
 policy: K+N versus K+N remains playable, while a lone king cannot win on time.
+
+### Progression and bird skins
+
+Each finished scored Flight School drill or course earns a medal for its gravity
+direction: **bronze** for finishing, **silver** for beating the silver time, and
+**gold** for beating the faster gold time with no missed drops or avoidable bumps.
+Medals never go down. The result names the medal earned and the next target.
+
+| Drill | Silver | Gold |
+| --- | --- | --- |
+| Dash timing | 2.50s | 1.50s |
+| Heavy cargo | 10.00s | 6.00s |
+| Bump recovery | 7.00s | 4.00s |
+| Defend the delivery | 5.00s | 3.00s |
+| Combined course | 25.00s | 15.00s |
+
+Gold allows two to three times the fastest clean run a frame-perfect pilot manages,
+and silver allows a comfortable run with time to think. Personal bests saved before
+medals existed count at once: any best is at least bronze, and a best within the
+silver time is silver. Gold needs a recorded clean run.
+
+Achievements unlock optional bird skins: finish the pawn lesson (Scarf), earn any medal
+(Goggles), earn a medal on one drill with both gravities (Feather), finish the scored
+course (Cap), finish it cleanly (Laurel), earn gold on all four drills (Crown), and
+finish an online match (Bowtie). Choose a skin in the browser lobby's **Settings**,
+which also lists your medals and what each locked skin needs, or in the desktop's
+**New match** setup screen. Skins are cosmetic: they
+only change the look of the bird you control (your bird in solo, Flight School and
+online play, and Player 1's bird in local play). They never change physics, hitboxes,
+input or timing, and they are never sent to the other player.
+
+Progress stays on this device, with no account. The browser keeps it in
+`localStorage` (`flappy-chess-progress`, plus `flappy-chess-skin` for the chosen
+skin); the desktop uses the same preferences as the sound setting, where
+`skin.equipped` names a skin. Older personal-best records are never rewritten, and a
+record from a newer version of the game is shown but not changed.
 
 ## Project layout
 

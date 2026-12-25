@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import vm from 'node:vm';
 
 // Minimal DOM boundary for executing the real presentation scripts without a browser.
@@ -19,6 +19,7 @@ export function fixture() {
     }
     dispatchEvent(event) { for (const callback of this.listeners.get(event.type) || []) callback(event); }
     setAttribute(name, value) { this.attributes.set(name, value); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
     removeAttribute(name) { this.attributes.delete(name); }
     append(child) { this.children.push(child); }
     focus() {}
@@ -42,10 +43,34 @@ export function fixture() {
       const button = new Element(); button.dataset[hold ? 'hold' : 'key'] = key;
       (hold ? holds : actions).push(button); return button;
     },
-    async run(name) {
+    async run(name, globals = {}) {
       const source = await readFile(new URL('../src/main/webapp/' + name, import.meta.url), 'utf8');
       vm.runInNewContext(source, { window, document, localStorage, matchMedia: () => media,
-        Event: class { constructor(type) { this.type = type; } } });
+        Event: class { constructor(type) { this.type = type; } }, ...globals });
     }
   };
+}
+
+// The real catalog (assets/content) and text.js, for scripts that read player-facing text.
+export async function contentText() {
+  const catalog = await loadCatalog();
+  const window = { FLAPPY_CONTENT: catalog };
+  const source = await readFile(new URL('../src/main/webapp/text.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source, { window, document: { querySelectorAll: () => [] },
+    console: { warn(message) { throw new Error(message); } } });
+  return window.FlappyText;
+}
+
+// The generated content.js, read from the same restricted key=value catalog files.
+export async function loadCatalog() {
+  const directory = new URL('../../assets/content/', import.meta.url);
+  const catalog = {};
+  for (const file of (await readdir(directory)).filter(name => name.endsWith('.properties'))) {
+    const entries = catalog[file.slice(0, -'.properties'.length)] = {};
+    for (const line of (await readFile(new URL(file, directory), 'utf8')).split('\n')) {
+      const match = /^([A-Za-z0-9_.-]+)=(.*)$/.exec(line);
+      if (match) entries[match[1]] = match[2].replace(/\\(n|\\)/g, (_, escaped) => escaped === 'n' ? '\n' : '\\');
+    }
+  }
+  return catalog;
 }

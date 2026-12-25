@@ -2,6 +2,7 @@ package com.example.flappychess.web;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
+import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.MatchSetup;
@@ -15,6 +16,8 @@ final class MobileControls {
     @JSFunctor interface Key extends JSObject { void run(String key, boolean down); }
     @JSFunctor interface Release extends JSObject { void run(); }
 
+    private static GameContent text;
+
     static void install(Runnable release) {
         bind((name, down) -> {
             int key = switch (name) {
@@ -26,6 +29,7 @@ final class MobileControls {
                 case "Q" -> Keys.Q; case "R" -> Keys.R; case "B" -> Keys.B; case "N" -> Keys.N;
                 case "T" -> Keys.T; case "X" -> Keys.X; case "F" -> Keys.F; case "TAB" -> Keys.TAB;
                 case "ESCAPE" -> Keys.ESCAPE; case "M" -> Keys.M;
+                case "C" -> Keys.C; case "I" -> Keys.I; // Flight School next steps: computer, invite.
                 default -> Keys.UNKNOWN;
             };
             if (key == Keys.UNKNOWN || Gdx.input.getInputProcessor() == null) return;
@@ -65,10 +69,18 @@ final class MobileControls {
                 school == null ? "" : school.scoringAction(true), school == null ? "" : school.scoreSummary(true),
                 school == null || !school.canScore() ? "" : school.text("score.rules"),
                 school == null ? "" : school.text("score.help"));
+        showMatchSteps(school != null && school.offersMatchSteps());
     }
 
+    /** Finished lessons add the computer and friend next steps to the completion dialog. */
+    @JSBody(params = "show", script = "document.querySelectorAll('#mobile-complete [data-next-step]').forEach(function (button) { if (button.hidden === show) button.hidden = !show; });")
+    private static native void showMatchSteps(boolean show);
+
     private static String clock(GameSession game, Side side) {
-        if (!game.isTimed()) return "Untimed";
+        if (!game.isTimed()) {
+            if (text == null) text = new GameContent("mobile");
+            return text.get("clock.untimed");
+        }
         long seconds = game.getClock().getRemainingSeconds(side);
         return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }

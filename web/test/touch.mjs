@@ -15,12 +15,17 @@ export function touchControls(page) {
     contacts.set(id, { ...point, id });
     await dispatch('touchStart');
   };
+  // A contact at a fixed point, for touches that begin before a control appears there.
+  const downAt = async (point, id = 1) => {
+    contacts.set(id, { x: point.x, y: point.y, id });
+    await dispatch('touchStart');
+  };
   const up = async (id = 1) => {
     contacts.delete(id);
     await dispatch('touchEnd');
   };
   return {
-    down, up,
+    down, downAt, up,
     async tap(selector) {
       await down(selector);
       // Keep the contact alive for a frame, as a real tap does. Back-to-back

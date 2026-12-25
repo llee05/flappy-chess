@@ -89,46 +89,57 @@ body.online #canvas { height: 100%; margin-top: 0; }
 @media (max-height: 650px) { article { padding: 20px; } h1 { font-size: 42px; } }
 
 /* The renderer crops to the square board; DOM controls keep their native size. */
-body.mobile { --network-space: 0px; }
-body.mobile.online { --network-space: calc(44px + env(safe-area-inset-top)); }
+body.mobile { --network-space: 0px; --shell-top: env(safe-area-inset-top); }
+body.mobile.online { --network-space: calc(52px + env(safe-area-inset-top)); --shell-top: 0px; }
 .mobile #game-shell {
   top: var(--network-space); bottom: auto; height: calc(100dvh - var(--network-space));
   display: flex; flex-direction: column; overflow: hidden;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--shell-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:
     linear-gradient(90deg, transparent 0 16px, #d4edf7 16px 72px, transparent 72px) 12% 76% / 180px 18px no-repeat,
     linear-gradient(90deg, transparent 0 24px, #f3fbff 24px 96px, transparent 96px) 82% 70% / 220px 22px no-repeat,
     linear-gradient(180deg, #68b5e5 0 32%, #71bceb 32% 68%, #7bc3ed 68% 100%);
+  /* Controls are never selected, called out or zoomed by a double tap. */
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
 }
 body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height: calc(100dvh - var(--network-space)); }
-.mobile.online #game-shell { padding-top: 0; }
 .mobile .mobile-only { display: block; }
 .mobile #canvas { pointer-events: none; }
-.mobile #mobile-hud { position: relative; flex: 0 0 auto; padding: 7px 10px; }
-.mobile #board-stage { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; aspect-ratio: 1; }
+/* Portrait: clocks and Lobby/Sound share one row so the board keeps the height. */
+.mobile #mobile-hud {
+  position: relative; flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px; padding: 8px 10px 0;
+}
+.mobile #mobile-hud > :not(.mobile-clocks):not(.match-actions) { grid-column: 1 / -1; }
+.mobile #board-stage { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; margin-top: 8px; aspect-ratio: 1; }
 .mobile button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mobile #game-shell button, .mobile #game-shell strong, .mobile #game-shell p, .mobile #game-shell output, .mobile #game-shell h2,
+.mobile #game-shell summary, .mobile #network-interruption, .mobile #network-bar, .mobile #network-bar button {
+  font-family: 'Lobby Pixel', monospace;
+}
 .action-grid button {
   min-height: 44px; margin: 0; padding: 8px; border-top-width: 2px; font-size: 13px;
 }
 .mobile-clocks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
-.clock { display: flex; justify-content: center; align-items: center; padding: 7px; border-bottom: 2px solid #b97240; background: #20283c; box-shadow: inset 0 0 0 1px #efb95b, inset 0 0 0 3px #46516a; }
+.clock { display: flex; justify-content: center; align-items: center; min-width: 0; min-height: 44px; padding: 4px 6px; border-bottom: 2px solid #b97240; background: #20283c; box-shadow: inset 0 0 0 1px #efb95b, inset 0 0 0 3px #46516a; }
 .clock.white { color: #efb95b; }
 .clock.black { color: #78c4d0; }
 .clock.active { border-color: currentColor; background: #29364c; box-shadow: inset 0 0 0 1px currentColor, inset 0 0 0 3px #46516a; }
-.clock strong { color: #f1dfb3; font-size: 18px; font-variant-numeric: tabular-nums; }
+.clock strong { color: #f1dfb3; font-size: clamp(12px, 4vw, 16px); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .clock.warning strong { color: #ed8c78; }
-.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #mobile-dialog { position: absolute; z-index: 3; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(94%, 420px); max-height: 100%; overflow-y: auto; padding: 16px; border: 3px solid #efb95b; background: #20283cf5; box-shadow: 4px 4px #171c2c; }
 #mobile-dialog h2 { margin: 0 0 10px; font-size: 20px; }
 #mobile-dialog p { margin: 0 0 14px; font-size: 12px; }
-#touch-controls { flex: 0 0 auto; padding: 4px 12px 12px; background: transparent; }
-.touch-pad { margin-top: 8px; }
-.touch-pad > strong { display: block; margin-bottom: 5px; font-size: 11px; color: #202538; text-shadow: 1px 1px #d4edf7; }
+#touch-controls { flex: 0 0 auto; padding: 0 12px 12px; background: transparent; }
+.touch-pad { margin-top: 8px; touch-action: none; }
+.touch-pad > strong { display: block; margin-bottom: 6px; font-size: 12px; color: #202538; text-shadow: 1px 1px #d4edf7; }
 .touch-pad[data-side="BLACK"] > strong { color: #202538; }
-.pad-buttons { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.15fr 1.5fr; gap: 8px; }
-.pad-buttons button { min-width: 0; min-height: 52px; margin: 0; padding: 8px 4px; border-top-width: 3px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.pad-buttons .flap { font-size: 12px; background: #efb95b; border-top-color: #f1dfb3; }
-.pad-buttons .dash { background: #b6c2d0; font-size: 12px; }
+/* Portrait order keeps Dash between Flap and Pick / drop, so a missed flap never drops a piece. */
+.pad-buttons { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.15fr 1.5fr; gap: 8px; touch-action: none; }
+.pad-buttons button { min-width: 0; min-height: 52px; margin: 0; padding: 6px 4px; border-top-width: 3px; font-size: 15px; line-height: 1.2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pad-buttons .flap { font-size: 13px; background: #efb95b; border-top-color: #f1dfb3; }
+.pad-buttons .dash { background: #b6c2d0; font-size: 13px; }
 .pad-buttons .carry { background: #78c4d0; border-top-color: #c6f0e7; font-size: 12px; }
 .pad-buttons button.held { transform: translateY(3px); box-shadow: 0 1px #171c2c; filter: brightness(1.15); }
 .mobile #welcome { padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
@@ -139,34 +150,65 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .mobile .setting-controls { gap: 8px; }
 .mobile fieldset { padding: 10px; }
 .mobile .controls { display: none; }
-.mobile #network-bar { height: var(--network-space); padding-top: calc(5px + env(safe-area-inset-top)); padding-bottom: 5px; gap: 8px; }
-.mobile #player-role { font-size: 11px; }
-.mobile #network-status { font-size: 10px; }
-.mobile #leave-room { padding: 5px 8px; font-size: 11px; }
+.mobile #network-bar {
+  height: var(--network-space); gap: 8px; font-size: 12px;
+  padding: calc(4px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+}
+.mobile #player-role, .mobile #network-status, .mobile #network-health { font-size: 12px; }
+.mobile #leave-room { min-width: 44px; min-height: 44px; padding: 4px 10px; font-size: 12px; }
+.mobile #network-interruption { top: 6px; padding: 8px; font-size: 12px; line-height: 1.4; }
+.mobile #solo-fallback-note { top: 6px; right: 6px; font-size: 12px; padding: 2px 5px; }
 .mobile .local-action:disabled { cursor: default; }
 @media (max-width: 360px) {
   .mobile .setting-controls { grid-template-columns: 1fr; }
   .mobile article { padding: 16px; }
 }
-@media (orientation: portrait) and (max-height: 650px) {
+@media (orientation: portrait) and (max-height: 700px) {
   .mobile #mobile-hud { padding-top: 6px; }
-  .mobile .clock { padding: 4px 6px; gap: 6px; }
-  .mobile .clock strong { font-size: 18px; }
-  .mobile .pad-buttons button { min-height: 44px; }
+  .mobile #board-stage { margin-top: 6px; }
+  .mobile .pad-buttons button { min-height: 48px; }
 }
+/*
+ * Landscape phones: Lobby, clocks and lesson text on the left, the board at
+ * full height in the middle and the pads on the right. The board is as large
+ * as the height allows while both side columns keep their minimum widths.
+ */
 @media (orientation: landscape) and (max-height: 600px) {
-  .mobile #game-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 38%); grid-template-rows: auto minmax(0, 1fr); }
-  .mobile #board-stage { grid-column: 1; grid-row: 2; width: auto; aspect-ratio: auto; }
-  .mobile #mobile-hud { grid-column: 1; grid-row: 1; padding: 6px 10px; }
-  .mobile #touch-controls { grid-column: 2; grid-row: 1 / 3; padding: 4px 10px 8px; }
-  .mobile-clocks { margin-top: 0; gap: 6px; }
-  .clock { display: block; padding: 4px 6px; }
-  .clock strong { display: block; font-size: 18px; }
-  .pad-buttons { gap: 6px; grid-template-columns: repeat(3, 1fr); }
-  .pad-buttons .carry { grid-column: span 2; }
+  .mobile #game-shell {
+    --hud-min: 124px; --pads-min: 172px;
+    --board: min(calc(100dvh - var(--network-space) - var(--shell-top) - env(safe-area-inset-bottom) - 12px),
+      calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--hud-min) - var(--pads-min) - 24px));
+    display: grid; grid-template-columns: minmax(var(--hud-min), 1fr) var(--board) minmax(var(--pads-min), 1.35fr);
+    grid-template-rows: minmax(0, 1fr); column-gap: 8px; align-items: center;
+  }
+  .mobile #mobile-hud {
+    grid-column: 1; grid-row: 1; align-self: stretch; grid-template-columns: minmax(0, 1fr);
+    align-content: start; max-height: 100%; overflow-y: auto; padding: 6px 0 6px 8px;
+  }
+  .mobile #mobile-hud > * { grid-column: 1; order: 3; }
+  /* The lesson stays in view; drill tools follow it and scroll on the smallest phones. */
+  .mobile #mobile-hud > .mobile-clocks { order: 0; }
+  .mobile #mobile-hud > .match-actions { order: 1; }
+  .mobile #mobile-hud > #mobile-lesson { order: 2; }
+  /* Clocks are read, not tapped: compact, side by side when the column allows. */
+  .mobile .mobile-clocks { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  .mobile .clock { min-height: 0; padding: 4px 6px; }
+  .mobile #board-stage { grid-column: 2; grid-row: 1; width: var(--board); height: var(--board); margin: 0; aspect-ratio: auto; }
+  .mobile #touch-controls { grid-column: 3; grid-row: 1; align-self: end; max-height: 100%; overflow-y: auto; padding: 0 8px 6px 0; }
+  .touch-pad { margin-top: 6px; }
+  /* Pick / drop sits under the steering arrows, never beside or under Flap; Dash sits under Flap. */
+  .pad-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "left right flap" "carry carry dash"; }
   .pad-buttons button { min-height: 44px; font-size: 13px; }
-  .pad-buttons .carry { font-size: 10px; }
+  .pad-buttons button:nth-child(1) { grid-area: left; }
+  .pad-buttons button:nth-child(2) { grid-area: right; }
+  .pad-buttons .flap { grid-area: flap; }
+  .pad-buttons .dash { grid-area: dash; }
+  .pad-buttons .carry { grid-area: carry; font-size: 12px; }
   #mobile-dialog { padding: 12px; }
+  #mobile-dialog h2 { margin-bottom: 6px; font-size: 16px; }
+  /* A result fits the board-sized dialog on short phones: tighter text, same 44px targets. */
+  #mobile-dialog p { margin-bottom: 8px; }
+  #mobile-dialog .result-summary { line-height: 1.35; }
 }
 
 /* Parchment lobby. All artwork is decorative; controls remain native HTML. */
@@ -381,10 +423,12 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .share-card {
   position: fixed;
   z-index: 6;
-  top: 30%;
+  top: 50%;
   left: 50%;
   width: min(600px, calc(100% - 32px));
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
   padding: 20px;
   border: 3px solid #60372f;
   color: var(--cream);
@@ -465,17 +509,187 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   #welcome .mode-button, #welcome .lobby-secondary button { transition: none; }
 }
 
-.match-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
-.match-actions button { min-height: 44px; margin: 0; padding: 6px 14px; font-size: 12px; }
-#mobile-lesson { margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
+.match-actions { display: flex; justify-content: center; gap: 8px; min-width: 0; }
+.match-actions button { flex: 1 1 0; min-width: 44px; min-height: 44px; margin: 0; padding: 6px 8px; font-size: 12px; }
+#mobile-lesson { padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 12px; line-height: 1.3; }
 #mobile-lesson p { margin: 4px 0 0; }
+/* Drill actions share one row in portrait; labels may wrap to two lines. */
+.mobile #mobile-school-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.mobile #mobile-school-actions button { padding: 4px; font-size: 12px; line-height: 1.2; }
 
-#mobile-school-score, #mobile-school-rules { display: block; margin-top: 6px; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 11px; line-height: 1.4; }
+#mobile-school-score, #mobile-school-rules { display: block; padding: 6px 8px; color: #202538; background: #fff0cf; border: 2px solid #b97240; font-size: 12px; line-height: 1.4; }
 #mobile-school-score[hidden], #mobile-school-rules[hidden] { display: none; }
-#mobile-school-rules summary { cursor: pointer; }
+#mobile-school-rules { margin-top: 8px; }
+#mobile-school-rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 #mobile-school-rules p { margin: 4px 0 0; }
 #mobile-dialog-note { white-space: pre-line; }
 @media (orientation: landscape) and (max-height: 600px) {
-  .mobile #mobile-school-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .mobile #mobile-school-actions button { font-size: 10px; padding: 4px; }
+  .mobile #mobile-school-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Friend rooms, invites and result sharing. */
+body[data-room-state="invited"] .lobby-menu-card,
+body[data-room-state="joining"] .lobby-menu-card,
+body[data-room-state="connecting"] .lobby-menu-card,
+body[data-room-state="ready"] .lobby-menu-card { visibility: hidden; }
+body[data-room-state] #welcome .lobby-details { display: none; }
+#welcome .share-card .share-primary { grid-column: 1 / -1; min-height: 48px; border-color: #fff1ce; color: #4c2828; background: var(--gold); font-size: 15px; }
+#welcome .share-card .share-primary:hover:not(:disabled) { background: #f1c06d; }
+#welcome .share-card button:disabled { cursor: default; opacity: .6; }
+.room-clock { margin: -4px 0 12px; color: var(--cream); font: 700 12px/1.4 'Lobby Pixel', monospace; }
+.room-status { min-height: 1.5em; margin: 14px 0 0; color: var(--cream); font: 700 13px/1.5 'Lobby Pixel', monospace; }
+.room-status:empty { display: none; }
+.invite-card h2 { margin: 0 0 8px; color: var(--cream); font: 700 20px/1.2 'Lobby Pixel', monospace; }
+#invite-note { margin: 0 0 14px; color: var(--cream); font-size: 13px; }
+#welcome .challenge-back { display: block; width: 45%; min-height: 44px; margin: 12px auto 0; padding: 8px 10px; border: 2px solid #edbd7f; color: #fff1ce; background: #355570; box-shadow: 0 3px 0 #60372f; font: 700 13px/1.1 'Lobby Pixel', monospace; }
+#welcome .challenge-back:hover { background: #426884; }
+#result-share {
+  --shell-top: 0px;
+  --unit: min(100vw / 1600, (100dvh - var(--shell-top)) / 800);
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--shell-top) + (100dvh - var(--shell-top)) / 2 + 200 * var(--unit));
+  left: 50%;
+  display: grid;
+  gap: 6px;
+  width: max(300px, calc(432 * var(--unit)));
+  transform: translateX(-50%);
+  font-family: 'Lobby Pixel', monospace;
+}
+body.online #result-share { --shell-top: 48px; }
+body[data-connection="closed"] #result-share { display: none; }
+.result-share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#result-share button { min-height: 44px; margin: 0; padding: 8px 10px; border: 2px solid #edbd7f; color: #fff1ce; background: #aa4540; box-shadow: 0 3px 0 #60372f; font: 700 13px/1.1 'Lobby Pixel', monospace; touch-action: manipulation; }
+#result-share button:hover { background: #c65b4e; }
+#result-share-text { min-height: 44px; border: 2px solid #af7953; color: #4c2828; background: #fff1ce; font-size: 13px; }
+#share-feedback { margin: 0; padding: 6px 8px; border: 2px solid #46516a; color: #f1dfb3; background: #20283cf5; font-size: 12px; line-height: 1.4; text-align: center; }
+#share-feedback:empty { display: none; }
+.mobile #result-share { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px)); }
+.mobile #result-share .result-share-actions { display: none; }
+#mobile-dialog .result-summary { grid-column: 1 / -1; margin: 0; color: #f1dfb3; font-size: 13px; line-height: 1.5; white-space: pre-line; }
+#mobile-result .share-action { background: #b6c2d0; border-top-color: #e3e7dc; }
+#mobile-result button.chosen { outline: 3px solid #efb95b; outline-offset: 2px; }
+#mobile-result button.requested { box-shadow: inset 0 -5px #78c4d0, 0 4px #171c2c; }
+
+/* Onboarding (Worker 2): first-visit Flight School recommendation and chess-move help in the menu scroll. */
+.onboarding {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  background: #fff6dd;
+  box-shadow: 4px 4px 0 #60372f40;
+  color: var(--ink);
+  font: 700 13px/1.4 'Lobby Pixel', monospace;
+}
+.onboarding h2 { margin: 0; color: var(--crimson); font: 700 15px/1.2 'Lobby Pixel', monospace; text-transform: uppercase; }
+.onboarding p { margin: 0; }
+.onboarding-controls { color: var(--slate); font-size: 12px; white-space: pre-line; }
+.onboarding-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#welcome .onboarding-start {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  color: var(--cream);
+  background: var(--slate);
+  box-shadow: 0 3px 0 #ae7652;
+  font: 700 13px/1 'Lobby Pixel', monospace;
+  text-transform: uppercase;
+  text-shadow: 1px 2px #33516b;
+  touch-action: manipulation;
+}
+#welcome .onboarding-start:hover:not(:disabled) { filter: brightness(1.12); }
+#welcome .onboarding-start:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #ae7652; }
+#welcome .onboarding-link {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 2px;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  box-shadow: none;
+  font: 700 12px/1.2 'Lobby Pixel', monospace;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  touch-action: manipulation;
+}
+/* Returning visitors keep only the one-line chess-move link; every mode stays one tap away below. */
+.onboarding[data-visitor="returning"] { padding: 0 6px; border: 0; background: none; box-shadow: none; }
+.onboarding[data-visitor="returning"] .onboarding-new { display: none; }
+.onboarding[data-visitor="returning"] .onboarding-actions { justify-content: center; }
+@media (prefers-reduced-motion: reduce) {
+  #welcome .onboarding-start:active:not(:disabled) { transform: none; }
+}
+/* Finished-lesson next steps lead the touch completion dialog. */
+#mobile-complete [data-next-step] { order: -1; }
+#mobile-complete [data-next-step][hidden] { display: none; }
+
+/* Progress: Flight School medals, achievements and the cosmetic bird-skin picker (lobby settings). */
+#welcome .progress-panel { grid-column: 1 / -1; min-width: 0; padding-top: 14px; border-top: 2px solid #9fbac8; }
+#welcome .progress-panel h2 { margin: 0 0 6px; color: var(--cream); font: 700 15px/1.3 'Lobby Pixel', monospace; }
+#welcome #progress-counts { margin: 0 0 10px; color: var(--cream); font: 700 12px/1.5 'Lobby Pixel', monospace; }
+#progress-medals { width: 100%; border-collapse: collapse; font: 700 12px/1.3 'Lobby Pixel', monospace; }
+#progress-medals th, #progress-medals td { padding: 6px 8px; border: 2px solid #9fbac8; text-align: left; vertical-align: middle; }
+#progress-medals thead th { color: #20283c; background: #fff1ce; }
+#progress-medals tbody th { color: var(--cream); font-weight: 700; }
+#progress-medals .progress-drill { display: block; }
+#progress-medals .progress-target { display: block; margin-top: 2px; color: #e3e7dc; font-size: 12px; }
+#progress-medals .medal { display: inline-flex; align-items: center; gap: 6px; color: var(--cream); }
+#progress-medals .medal::before { content: ''; width: 12px; height: 12px; flex: none; border: 2px solid #202538; box-shadow: inset -2px -2px 0 #0003; }
+#progress-medals .medal-none { color: #c9d3dc; }
+#progress-medals .medal-none::before { border-style: dashed; border-color: #c9d3dc; box-shadow: none; }
+#progress-medals .medal-bronze::before { background: #b77345; }
+#progress-medals .medal-silver::before { background: #94a3b8; }
+#progress-medals .medal-gold::before { background: #e6a84f; }
+#welcome #skin-picker { margin: 12px 0 0; }
+.skin-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+#welcome .skin-choice {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 2px solid #9fbac8;
+  color: var(--cream);
+  background: #355570;
+  font: 700 12px/1.3 'Lobby Pixel', monospace;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#welcome .skin-choice input { grid-row: 1 / 3; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #e6a84f; }
+#welcome .skin-choice input:focus-visible { outline: 3px solid #efb95b; outline-offset: 2px; }
+#welcome .skin-choice:has(input:checked) { border-color: #fff1ce; box-shadow: inset 0 0 0 2px #e6a84f; }
+#welcome .skin-choice[data-unlocked="false"] { color: #c9d3dc; background: #2f465c; cursor: default; }
+.skin-preview { grid-row: 1 / 3; width: 48px; height: 48px; image-rendering: pixelated; background: #68b5e5; }
+#welcome .skin-choice[data-unlocked="false"] .skin-preview { filter: grayscale(1); opacity: .55; }
+.skin-name { align-self: end; }
+#welcome .skin-state { align-self: start; color: #e3e7dc; font-size: 12px; }
+#welcome .skin-choice[data-unlocked="false"] .skin-state { color: #c9d3dc; }
+@media (max-width: 720px) {
+  .skin-choices { grid-template-columns: 1fr; }
+  #progress-medals th, #progress-medals td { padding: 5px; }
+}
+
+/*
+ * Short landscape phones: the first screen keeps Play in view. The title shrinks and the first-visit
+ * card keeps only its Flight School button and chess-move link; its heading and help stay available to
+ * screen readers, and the lesson itself teaches the controls.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  #welcome .lobby-page { padding-top: max(8px, env(safe-area-inset-top)); }
+  .lobby-hero { width: min(300px, 56vw); }
+  .lobby-menu-card { margin-top: 16px; }
+  .onboarding { margin-bottom: 10px; padding: 4px 10px; }
+  .onboarding[data-visitor="new"] > .onboarding-new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .onboarding-actions { flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px; }
+  .onboarding[data-visitor="returning"] { padding: 0 6px; }
 }

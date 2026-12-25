@@ -47,8 +47,8 @@ Java packages are under `com.example.flappychess` in `core/src/main/java`:
   an independent board, and physical delivery through normal input, stepped at
   the session's fixed physics rate. `model/SoloSettings` separates eight chess
   levels from three flight reaction speeds; physics stays identical.
-- `controller/FlightSchool`: untimed pawn-delivery lesson and four replayable skill
-  drills using the regular session's input and physics, with both gravity directions.
+- `controller/FlightSchool`: untimed pawn-delivery and chess-moves lessons and four
+  replayable skill drills using the regular session's input and physics, with both gravity directions.
 - `controller/GameFeedback`: bounded, numbered presentation events for local
   and online play; graphics and audio remain in the view layer.
 - `controller/GameRecord` and `PostgameReview`: exact moves, captured pieces,
@@ -114,8 +114,8 @@ coordinates; clocks, setup, promotion, and rematches use native HTML controls.
   Online settings come from the host and survive rematches; untimed replicas must not tick their clocks.
 - Completed moves retain origin, destination, promotion, and the actual captured
   piece, including en passant. Last-move highlights persist through the next turn.
-  Postgame review and PGN export are recorded capabilities without exposed UI
-  shortcuts; browser download interop stays in web.
+  Postgame review has no exposed UI shortcut. The browser post-game screen offers
+  Share result and Save PGN; browser share and download interop stays in web.
 - Series scores belong to players (one point for a win, half for a draw).
   R keeps colors; X swaps them. Local layouts follow player identities.
 - Solo: either layout controls the human, including after color swaps. AI

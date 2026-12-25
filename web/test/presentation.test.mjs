@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fixture } from './dom-fixture.mjs';
+import { fixture, contentText } from './dom-fixture.mjs';
 
-async function mobile() {
+async function mobile(globals = {}) {
   const dom = fixture();
   for (const id of ['touch-first', 'touch-second']) {
     const pad = dom.byId(id);
     pad.parts = { '.flap': dom.byId(id + '-flap'), '.carry': dom.byId(id + '-carry') };
   }
   const lobby = dom.button('ESCAPE'), sound = dom.button('M'), scoring = dom.button('T'), steering = dom.button('A', true);
-  await dom.run('mobile.js');
+  dom.window.FlappyText = await contentText();
+  await dom.run('mobile.js', globals);
   return { ...dom, lobby, sound, scoring, steering };
 }
 const playing = { white: '5:00', black: '5:00', turn: 'WHITE', title: '', instruction: '' };
@@ -24,6 +25,16 @@ test('ended result takes precedence over a pending promotion', async () => {
   assert.equal(byId('mobile-promotion').hidden, true);
   assert.equal(byId('mobile-result').hidden, false);
   assert.equal(byId('touch-first').hidden, true);
+});
+
+test('online result note shows only the reason, not the rematch rule or connection status', async () => {
+  const { window, byId } = await mobile();
+  byId('history-summary').dataset.ended = 'true';
+  byId('network-status').textContent = 'You are P2 / guest / Black. A/D or arrows, Space/Up, E/Enter.';
+  window.FlappyMobile.present({ ...playing, ownSide: 'BLACK', result: 'Black wins', reason: 'White ran out of time' });
+  assert.equal(byId('mobile-dialog-title').textContent, 'Black wins');
+  assert.equal(byId('mobile-dialog-note').textContent, 'White ran out of time');
+  assert.equal(byId('mobile-result').hidden, false);
 });
 
 test('live promotion still offers choices only to its owner', async () => {
@@ -146,4 +157,62 @@ test('scored touch runs expose the toggle, live counts, frozen result and one-ta
   assert.equal(byId('school-scoring').hidden, true);
   assert.equal(byId('mobile-school-rules').hidden, true);
   assert.equal(byId('mobile-school-score').hidden, true);
+});
+
+test('connection presence reports background tabs, keeps a loading match alive and says goodbye', async () => {
+  const dom = fixture();
+  dom.window.FlappyText = await contentText();
+  const sent = [];
+  dom.window.FlappyNetwork = { presence: hidden => sent.push(['presence', hidden]), goodbye: () => sent.push(['bye']) };
+  let tick;
+  await dom.run('connection.js', { setInterval: callback => { tick = callback; } });
+  assert.equal(dom.byId('network-health').attributes.get('aria-label'), 'Connection quality');
+  assert.equal(dom.byId('leave-room').attributes.get('aria-label'), 'Leave online match and return to lobby');
+  dom.document.hidden = true;
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [], 'Nothing is sent outside an open match');
+  dom.document.body.dataset.connection = 'open';
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [['presence', true], ['presence', true]]);
+  dom.document.hidden = false;
+  dom.document.dispatchEvent({ type: 'visibilitychange' });
+  tick();
+  assert.deepEqual(sent.splice(0), [['presence', false], ['presence', false]], 'A loading board keeps reporting');
+  dom.document.body.dataset.game = 'ready';
+  tick();
+  assert.deepEqual(sent.splice(0), [], 'A playing, visible game has its own heartbeat');
+  dom.window.dispatchEvent({ type: 'pagehide', persisted: true });
+  dom.window.dispatchEvent({ type: 'pagehide', persisted: false });
+  assert.deepEqual(sent.splice(0), [['bye']]);
+});
+
+test('a dialog that appears under a finger ignores that touch and taps during its guard', async () => {
+  let now = 1000;
+  const dom = await mobile({ Date: { now: () => now } });
+  const dialog = dom.byId('mobile-dialog');
+  const press = (id, at) => { now = at; dom.document.dispatchEvent({ type: 'pointerdown', pointerId: id }); };
+  const click = (id, at, detail = 1) => {
+    now = at;
+    const event = { type: 'click', pointerId: id, detail, stopped: false,
+      preventDefault() {}, stopImmediatePropagation() { this.stopped = true; } };
+    dialog.dispatchEvent(event);
+    return !event.stopped;
+  };
+  dialog.hidden = true;
+  press(1, 900);
+  dom.byId('history-summary').dataset.ended = 'true';
+  now = 1000;
+  dom.window.FlappyMobile.present({ ...playing, result: 'White wins', reason: 'Black ran out of time' });
+  assert.equal(dialog.hidden, false);
+  assert.equal(click(1, 2000), false, 'A finger already down when the dialog appeared');
+  press(2, 1100);
+  assert.equal(click(2, 1200), false, 'A new tap inside the guard');
+  press(3, 1500);
+  assert.equal(click(3, 1600), true, 'A deliberate tap after the guard');
+  assert.equal(click(undefined, 1050, 0), true, 'Keyboard activation is never guarded');
+  now = 5000;
+  dom.window.FlappyMobile.present({ ...playing, result: 'White wins', reason: 'Black ran out of time' });
+  assert.equal(click(3, 5100), true, 'Staying open does not restart the guard');
 });

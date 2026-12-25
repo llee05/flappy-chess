@@ -24,7 +24,7 @@ final class PeerGame extends ApplicationAdapter {
     @Override public void create() {
         renderer = new GameRenderer(true);
         renderer.setSoundEnabled(WebLauncher.soundEnabled());
-        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings);
+        match = new PeerMatch(host, PeerNetwork::send, System::nanoTime, settings, host ? PeerNetwork.testPosition() : null);
         Gdx.input.setInputProcessor(new InputMultiplexer(new InputAdapter() {
             @Override public boolean keyDown(int key) {
                 if (key == Keys.ESCAPE) { WebLauncher.leaveGame(); return true; }
@@ -51,6 +51,7 @@ final class PeerGame extends ApplicationAdapter {
         }, match));
         WebLauncher.catchGameKeys();
         MobileControls.install(match::releaseInput);
+        WebLauncher.bindResult(renderer::getReview);
         PeerNetwork.bind(message -> { match.receive(message); presentNetwork(); },
                 reason -> { match.disconnect(reason); presentNetwork(); },
                 () -> { match.pulse(); presentNetwork(); });
@@ -63,7 +64,10 @@ final class PeerGame extends ApplicationAdapter {
         // The backend delays initial rendering; start the handshake once the board can be shown.
         match.open();
         match.update(Gdx.graphics.getDeltaTime());
+        renderer.setRematch(match.rematch());
+        WebProgress.online(match, renderer);
         renderer.render(match.getSession());
+        WebLauncher.describeResult(match.getSession(), renderer.getReview(), match.rematch());
         WebLauncher.describeFeedback(renderer.feedbackMessage(), renderer.isSoundEnabled());
         WebLauncher.describeHistory(match.getSession(), renderer.getReview());
         presentNetwork();
@@ -83,7 +87,7 @@ final class PeerGame extends ApplicationAdapter {
                 match.getSession().getSettings().label());
         PeerNetwork.health(match.connectionHealthLabel(), match.getConnectionQuality().name().toLowerCase(),
                 (int) match.getRttMillis(), (int) match.getStateAgeMillis());
-        PeerNetwork.interruption(match.isInterrupted() && !match.isDisconnected() ? match.status() : "");
+        PeerNetwork.interruption(match.notice());
         if (match.isDisconnected() && !reportedDisconnect) {
             reportedDisconnect = true;
             PeerNetwork.fail(match.status());

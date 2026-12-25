@@ -21,8 +21,8 @@
         <div id="black-clock" class="clock black"><strong id="black-time">5:00</strong></div>
       </div>
       <nav class="match-actions" aria-label="Match controls">
-        <button id="match-lobby" type="button" data-key="ESCAPE">Lobby</button>
-        <button id="match-sound" type="button" data-key="M" aria-pressed="true">Sound</button>
+        <button id="match-lobby" type="button" data-key="ESCAPE" data-text="mobile:hud.lobby">Lobby</button>
+        <button id="match-sound" type="button" data-key="M" aria-pressed="true" data-text="mobile:hud.sound">Sound</button>
       </nav>
       <div id="mobile-school-actions" class="action-grid" hidden>
         <button id="school-next" type="button" data-key="TAB"></button>
@@ -39,16 +39,18 @@
     <div id="board-stage">
       <aside id="network-interruption" hidden role="status" aria-live="polite"></aside>
       <canvas id="canvas" tabindex="0" aria-label="Flappy Chess game board. Use the touch controls, or A/D, Space, S (dash) and E for player one; arrow keys (Down to dash) and Enter for player two."></canvas>
-      <div id="solo-fallback-note" class="solo-fallback-note" hidden aria-hidden="true">Backup AI</div>
+      <div id="solo-fallback-note" class="solo-fallback-note" hidden aria-hidden="true" data-text="mobile:board.fallback">Backup AI</div>
       <section id="mobile-dialog" class="mobile-only" hidden role="region" aria-labelledby="mobile-dialog-title">
         <h2 id="mobile-dialog-title"></h2>
         <p id="mobile-dialog-note"></p>
         <div id="mobile-promotion" class="action-grid" hidden>
-          <button type="button" data-key="Q">Queen</button><button type="button" data-key="R">Rook</button>
-          <button type="button" data-key="B">Bishop</button><button type="button" data-key="N">Knight</button>
+          <button type="button" data-key="Q" data-text="mobile:dialog.promotion.queen">Queen</button><button type="button" data-key="R" data-text="mobile:dialog.promotion.rook">Rook</button>
+          <button type="button" data-key="B" data-text="mobile:dialog.promotion.bishop">Bishop</button><button type="button" data-key="N" data-text="mobile:dialog.promotion.knight">Knight</button>
         </div>
         <div id="mobile-result" class="action-grid" hidden>
+          <p id="mobile-result-summary" class="result-summary"></p>
           <button type="button" data-key="R">Play again</button><button type="button" data-key="X">Swap colors</button>
+          <button id="mobile-share-result" type="button" class="share-action" data-text="lobby:share.result.button">SHARE RESULT</button><button id="mobile-save-pgn" type="button" class="share-action" data-text="lobby:share.result.pgn">SAVE PGN</button>
         </div>
         <div id="mobile-complete" class="action-grid" hidden>
           <button type="button" data-key="ENTER">Play local</button><button type="button" data-key="R">Repeat lesson</button>
@@ -62,7 +64,7 @@
           <button type="button" data-hold="A" aria-label="Player 1 move left">◀</button>
           <button type="button" data-hold="D" aria-label="Player 1 move right">▶</button>
           <button type="button" data-hold="SPACE" class="flap">Flap ↑</button>
-          <button type="button" data-hold="S" class="dash">Dash</button>
+          <button type="button" data-hold="S" class="dash" data-text="mobile:pad.dash">Dash</button>
           <button type="button" data-hold="E" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -72,7 +74,7 @@
           <button type="button" data-hold="LEFT" aria-label="Player 2 move left">◀</button>
           <button type="button" data-hold="RIGHT" aria-label="Player 2 move right">▶</button>
           <button type="button" data-hold="UP" class="flap">Flap ↓</button>
-          <button type="button" data-hold="DOWN" class="dash">Dash</button>
+          <button type="button" data-hold="DOWN" class="dash" data-text="mobile:pad.dash">Dash</button>
           <button type="button" data-hold="ENTER" class="carry">Pick / drop</button>
         </div>
       </section>
@@ -99,6 +101,15 @@
       <section class="lobby-menu-card" aria-label="Main menu">
         <img class="scroll-hanger" src="./art/scroll-hanger.svg" alt="" width="500" height="108">
         <img class="scroll-footer" src="./art/scroll-footer.svg" alt="" width="360" height="78">
+        <section id="onboarding" class="onboarding" aria-labelledby="onboarding-title" data-visitor="new">
+          <h2 id="onboarding-title" class="onboarding-new" data-text="onboarding:welcome.title">NEW TO FLAPPY CHESS?</h2>
+          <p class="onboarding-new" data-text="onboarding:welcome.body">Learn to fly, carry and drop pieces in a short lesson.</p>
+          <p id="onboarding-controls" class="onboarding-new onboarding-controls"></p>
+          <div class="onboarding-actions">
+            <button id="onboarding-start" class="onboarding-new onboarding-start" type="button" disabled data-text="onboarding:welcome.start">START FLIGHT SCHOOL</button>
+            <button id="onboarding-moves" class="onboarding-link" type="button" disabled data-text="onboarding:moves.link">How chess pieces move</button>
+          </div>
+        </section>
         <section class="lobby-actions" aria-label="Choose a game mode">
           <button id="matchmake" class="mode-button" type="button" disabled><span class="mode-label">Play</span><img class="mode-scene" src="./art/menu-castle.svg" alt="" width="144" height="48"></button>
           <button id="solo" class="mode-button" type="button" aria-expanded="false" aria-controls="level-panel" disabled><span class="mode-label">VS AI</span><img class="mode-scene" src="./art/menu-knight.svg" alt="" width="144" height="48"></button>
@@ -114,6 +125,7 @@
             <input id="room" type="text" autocomplete="off" spellcheck="false" placeholder="Room code or invite link" maxlength="2048">
             <button id="join" class="secondary-button" type="submit" disabled>JOIN</button>
           </form>
+          <button id="challenge-back" class="challenge-back" type="button" data-text="lobby:room.back">BACK</button>
         </section>
 
         <section id="level-panel" class="level-panel" role="dialog" aria-labelledby="level-title" hidden>
@@ -136,16 +148,29 @@
 
       <section id="share-room" class="share-card" hidden>
         <label for="invite-link">Your room link · You play White</label>
+        <p id="room-clock" class="room-clock"></p>
         <div class="share-controls">
           <input id="invite-link" type="text" readonly aria-label="Invite link">
+          <button id="share-invite" class="share-primary" type="button" data-text="lobby:share.invite.button">SHARE INVITE</button>
           <button id="copy-room" type="button">COPY ROOM LINK</button>
           <button id="cancel-room" type="button">CANCEL ROOM</button>
         </div>
+        <p id="room-status" class="room-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="invite-card" class="share-card invite-card" hidden aria-labelledby="invite-title">
+        <h2 id="invite-title" data-text="lobby:invite.title">YOU'RE INVITED</h2>
+        <p id="invite-note" data-text="lobby:invite.note"></p>
+        <div class="share-controls">
+          <button id="invite-join" class="share-primary" type="button" data-text="lobby:invite.join">JOIN FRIEND</button>
+          <button id="invite-dismiss" type="button" data-text="lobby:invite.dismiss">NOT NOW</button>
+        </div>
+        <p id="invite-status" class="room-status" role="status" aria-live="polite"></p>
       </section>
       <section id="search-room" class="share-card search-card" hidden>
-        <label for="cancel-search">Random online match · 5:00 clock · White or Black</label>
+        <label for="cancel-search" data-text="lobby:search.title">Random online match · 5:00 clock · White or Black</label>
         <div class="search-controls">
-          <p id="search-note">Waiting in the matchmaking queue for the next online player...</p>
+          <p id="search-note" data-text="lobby:search.note">Searching for another online player...</p>
+          <button id="search-invite" type="button" data-text="lobby:search.invite">INVITE A FRIEND INSTEAD</button>
           <button id="cancel-search" type="button">CANCEL SEARCH</button>
         </div>
       </section>
@@ -188,6 +213,21 @@
           </div>
           <p class="note">Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
         </div>
+        <section id="progress-panel" class="progress-panel" aria-labelledby="progress-title">
+          <h2 id="progress-title" data-text="progress:panel.title"></h2>
+          <p id="progress-counts"></p>
+          <table id="progress-medals">
+            <thead><tr><th scope="col" data-text="progress:panel.drill"></th><th scope="col" data-text="progress:side.WHITE"></th><th scope="col" data-text="progress:side.BLACK"></th></tr></thead>
+            <tbody id="progress-medals-body"></tbody>
+          </table>
+          <p id="progress-rules" class="note" data-text="progress:panel.rules"></p>
+          <p id="progress-readonly" class="note" hidden data-text="progress:panel.readOnly"></p>
+          <fieldset id="skin-picker">
+            <legend data-text="progress:skins.legend"></legend>
+            <div id="skin-choices" class="skin-choices"></div>
+            <p id="skin-equipped" class="note"></p>
+          </fieldset>
+        </section>
       </section>
       <noscript>Enable JavaScript to play Flappy Chess.</noscript>
     </article>
@@ -196,8 +236,18 @@
     <strong id="player-role"></strong>
     <span id="network-health" data-quality="good" aria-label="Connection quality"></span>
     <span id="network-status" role="status" aria-live="polite"></span>
-    <button id="leave-room" type="button" aria-label="Leave online match and return to lobby">LOBBY</button>
+    <button id="leave-room" type="button" aria-label="Leave online match and return to lobby" data-text="network:bar.leave">LOBBY</button>
   </aside>
+  <section id="result-share" hidden aria-labelledby="result-share-label">
+    <h2 id="result-share-label" class="sr-only" data-text="lobby:share.result.label">Share this result</h2>
+    <div class="result-share-actions">
+      <button id="share-result" type="button" data-text="lobby:share.result.button">SHARE RESULT</button>
+      <button id="save-pgn" type="button" data-text="lobby:share.result.pgn">SAVE PGN</button>
+    </div>
+    <label class="sr-only" for="result-share-text" data-text="lobby:share.result.textLabel">Result text to copy</label>
+    <input id="result-share-text" type="text" readonly hidden>
+    <p id="share-feedback" role="status" aria-live="polite"></p>
+  </section>
   <output id="match-summary" class="sr-only" aria-live="polite"></output>
   <output id="flight-run-summary" class="sr-only" aria-live="off"></output>
   <output id="lesson-summary" class="sr-only" aria-live="polite"></output>
@@ -208,12 +258,14 @@
   <output id="solo-summary" class="sr-only" aria-live="polite"></output>
   <section id="connection-failure" hidden role="alertdialog" aria-labelledby="failure-title" aria-describedby="failure-message">
     <article>
-      <h2 id="failure-title">CONNECTION ENDED</h2>
+      <h2 id="failure-title" data-text="network:dialog.ended">CONNECTION ENDED</h2>
       <p id="failure-message"></p>
-      <button id="return-lobby" type="button">BACK TO LOBBY</button>
+      <button id="return-lobby" type="button" data-text="network:dialog.lobby">BACK TO LOBBY</button>
     </article>
   </section>
   <script src="./startup.js"></script>
+  <script src="./content.js"></script>
+  <script src="./text.js"></script>
   <script>
     document.getElementById('lobby-menu').addEventListener('click', event => {
       const welcome = document.getElementById('welcome');
@@ -232,13 +284,26 @@
     };
     document.getElementById('challenge').addEventListener('click', () => {
       window.setLobbyChallengeOpen(document.getElementById('challenge-panel').hidden);
+      if (!document.getElementById('challenge-panel').hidden) document.getElementById('host').focus();
+    });
+    const closeChallenge = () => {
+      window.setLobbyChallengeOpen(false);
+      document.getElementById('challenge').focus();
+    };
+    document.getElementById('challenge-back').addEventListener('click', closeChallenge);
+    document.getElementById('challenge-panel').addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeChallenge(); }
     });
   </script>
   <script src="./settings.js"></script>
   <script src="./peer-config.js"></script>
   <script src="./network.js"></script>
+  <script src="./connection.js"></script>
+  <script src="./social.js"></script>
   <script src="./mobile.js"></script>
   <script src="./menu-flights.js"></script>
+  <script src="./onboarding.js"></script>
+  <script src="./progress.js"></script>
   <script src="./game.js" onload="main()"></script>
 </body>
 </html>

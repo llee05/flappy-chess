@@ -164,6 +164,26 @@ class PeerMatchTest {
         assertFalse(guest.isDisconnected());
     }
 
+    @Test void creatorStartPositionReachesTheGuestAndInvalidPositionsFallBack() {
+        String fen = "7k/4P3/8/8/8/8/8/4K3 w - - 0 1";
+        for (String requested : new String[] {fen, "not a position"}) {
+            AtomicLong time = new AtomicLong();
+            ArrayDeque<String> toHost = new ArrayDeque<>(), toGuest = new ArrayDeque<>();
+            PeerMatch host = new PeerMatch(true, toGuest::add, time::get, MatchSettings.DEFAULT, requested);
+            PeerMatch guest = new PeerMatch(false, toHost::add, time::get);
+            host.open();
+            guest.open();
+            while (!toHost.isEmpty() || !toGuest.isEmpty()) {
+                while (!toHost.isEmpty()) host.receive(toHost.remove());
+                while (!toGuest.isEmpty()) guest.receive(toGuest.remove());
+            }
+            String expected = requested == fen ? fen : new com.github.bhlangonijr.chesslib.Board().getFen();
+            assertEquals(expected, host.getSession().getChess().getInitialFen());
+            assertEquals(expected, guest.getSession().getChess().getInitialFen());
+            assertEquals(expected, guest.getSession().getBoardView().getBoard().getFen());
+        }
+    }
+
     @Test void handshakeStartsOneSharedMatchWithFiveMinuteClocks() {
         Pair pair = new Pair();
         assertTrue(pair.host.isStarted());
@@ -461,6 +481,157 @@ class PeerMatchTest {
         pair.host.pulse();
         assertEquals(frozen, pair.host.getSession().snapshot());
         assertEquals("Opponent left", pair.host.status());
+    }
+
+    private static String presence(boolean hidden) {
+        JsonValue value = packet("presence");
+        put(value, "hidden", hidden);
+        return encode(value);
+    }
+
+    @Test void awayGuestKeepsAWaitingHostAliveAndExplainsTheDelay() {
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        AtomicLong time = new AtomicLong();
+        PeerMatch host = new PeerMatch(true, sent::add, time::get);
+        host.open();
+        // The guest's game has not loaded in its background tab, so only its shell's
+        // presence keepalive arrives. Clocks must not start until the guest is ready.
+        for (int second = 2; second <= 30; second += 2) {
+            time.set(Duration.ofSeconds(second).toNanos());
+            host.receive(presence(true));
+            host.pulse();
+        }
+        assertFalse(host.isDisconnected());
+        assertFalse(host.isStarted());
+        assertTrue(host.isRemoteAway());
+        assertEquals("Your opponent switched to another tab or app. The match starts when they return.", host.notice());
+        assertEquals("AWAY", host.connectionHealthLabel());
+        host.receive(presence(false));
+        assertEquals("", host.notice());
+        assertEquals("CONNECTING", host.connectionHealthLabel());
+        assertTrue(sent.stream().noneMatch(message -> message.contains("\"state\"")), "No snapshot before readiness");
+    }
+
+    @Test void silenceWarnsWithACountdownBeforeTheHeartbeatEndsTheMatch() {
+        Pair pair = new Pair();
+        assertEquals("", pair.host.notice());
+        // The host keeps running, but nothing arrives from the guest.
+        for (int i = 0; i < 20; i++) {
+            pair.time.addAndGet(Duration.ofMillis(250).toNanos());
+            pair.host.pulse();
+            pair.toGuest.clear();
+        }
+        assertTrue(pair.host.isUnstable());
+        assertEquals(PeerMatch.ConnectionQuality.POOR, pair.host.getConnectionQuality());
+        assertEquals("UNSTABLE", pair.host.connectionHealthLabel());
+        assertEquals("Connection unstable: no reply for 5 s. The match ends after 20 s without a reply.", pair.host.notice());
+        assertFalse(pair.host.isDisconnected());
+        // One heartbeat from the guest restores the connection before the deadline.
+        pair.guest.pulse();
+        pair.flush();
+        assertFalse(pair.host.isUnstable());
+        assertEquals("", pair.host.notice());
+        for (int i = 0; i < 21; i++) {
+            pair.time.addAndGet(Duration.ofSeconds(1).toNanos());
+            pair.host.pulse();
+            pair.toGuest.clear();
+        }
+        assertTrue(pair.host.isDisconnected());
+        assertEquals("Connection lost. Return to the lobby to start another match.", pair.host.status());
+        assertEquals("", pair.host.notice(), "The connection-ended dialog replaces the notice");
+    }
+
+    @Test void awayOpponentAndSuspendedTabEachNameTheirOwnTimeoutReason() {
+        Pair pair = new Pair();
+        pair.guest.pulse();
+        pair.toHost.add(presence(true));
+        pair.flush();
+        assertEquals("Your opponent switched to another tab or app. The match continues.", pair.host.notice());
+        assertTrue(pair.host.status().startsWith("You are P1"), "Away is a notice; play continues");
+        for (int second = 2; second <= 20; second += 2) {
+            pair.time.set(Duration.ofSeconds(second).toNanos());
+            pair.host.pulse();
+            pair.toGuest.clear();
+        }
+        assertTrue(pair.host.notice().startsWith("Your opponent is away and not replying (20 s)"));
+        pair.time.set(Duration.ofSeconds(22).toNanos());
+        pair.host.pulse();
+        assertEquals("Your opponent stayed in another tab or app for too long, so the match ended. "
+                + "Return to the lobby to play again.", pair.host.status());
+
+        // The guest's own page stopped running: its timers resume long after the last heartbeat.
+        pair.guest.pulse();
+        assertTrue(pair.guest.isDisconnected());
+        assertEquals("The match ended while this tab was in the background. Return to the lobby to play again.",
+                pair.guest.status());
+    }
+
+    @Test void disconnectDuringPromotionFreezesTheChoiceClockAndBoard() {
+        Pair pair = new Pair(Duration.ofMinutes(5), "k7/4P3/8/8/8/8/8/4K3 w - - 0 1");
+        pair.host.getSession().getWhite().setY(125);
+        pair.press(pair.host, Keys.E);
+        pair.host.getSession().getWhite().setY(25);
+        pair.press(pair.host, Keys.E);
+        assertTrue(pair.guest.getSession().getChess().hasPendingPromotion());
+        pair.time.set(Duration.ofSeconds(3).toNanos());
+        pair.host.update(0);
+        pair.flush();
+        pair.guest.disconnect("Your opponent left the match.");
+        pair.host.disconnect("Your opponent left the match.");
+        long white = pair.host.getSession().getClock().getRemainingMillis(Side.WHITE);
+        pair.time.set(Duration.ofSeconds(60).toNanos());
+        for (PeerMatch match : new PeerMatch[] {pair.host, pair.guest}) {
+            assertFalse(match.keyDown(Keys.Q), "A promotion choice after disconnect is ignored");
+            match.keyUp(Keys.Q);
+            match.update(0.25f);
+            match.pulse();
+            assertTrue(match.getSession().getChess().hasPendingPromotion());
+            assertTrue(match.getSession().getHistory().isEmpty());
+            assertFalse(match.getSession().isGameOver(), "A frozen promotion is not a result");
+            assertEquals("Your opponent left the match.", match.status());
+        }
+        assertEquals(white, pair.host.getSession().getClock().getRemainingMillis(Side.WHITE), "The clock stays frozen");
+        assertTrue(pair.toGuest.isEmpty() && pair.toHost.isEmpty(), "Nothing is sent after disconnect");
+    }
+
+    @Test void rematchVotesDuringOrAfterADisconnectCannotStartAnotherRound() {
+        Pair pair = new Pair(Duration.ofMillis(1), null);
+        pair.advance(4);
+        assertTrue(pair.guest.getSession().isGameOver());
+        pair.guest.requestRematch();
+        String vote = pair.toHost.peek();
+        pair.toHost.clear();
+        pair.host.disconnect("Your opponent left the match.");
+        pair.host.receive(vote);
+        pair.host.requestRematch();
+        assertTrue(pair.toGuest.isEmpty(), "A disconnected host neither starts nor offers a round");
+        assertTrue(pair.host.getSession().isGameOver());
+        assertEquals("Your opponent left the match.", pair.host.status());
+        pair.guest.disconnect("Your opponent left the match.");
+        pair.guest.requestRematch(true);
+        assertTrue(pair.toHost.isEmpty());
+        assertEquals("Your opponent left the match.", pair.guest.status());
+    }
+
+    @Test void oldRoundVotesAndSnapshotsCannotAffectARematch() {
+        Pair pair = new Pair(Duration.ofMillis(1), null);
+        pair.advance(4);
+        assertTrue(pair.host.getSession().isGameOver());
+        pair.host.requestRematch();
+        String oldHostState = pair.toGuest.peekLast();
+        pair.guest.requestRematch();
+        String oldGuestVote = pair.toHost.peek();
+        pair.flush();
+        assertFalse(pair.host.getSession().isGameOver());
+        assertEquals(2, pair.host.getSession().getSeries().round());
+        // The round-one vote and finished snapshot arrive late, after round two began.
+        pair.host.receive(oldGuestVote);
+        pair.guest.receive(oldHostState);
+        assertFalse(pair.host.isDisconnected());
+        assertFalse(pair.guest.isDisconnected());
+        assertFalse(pair.guest.getSession().isGameOver(), "A stale result cannot end the new round");
+        assertFalse(pair.host.status().contains("rematch"), pair.host.status());
+        assertEquals(2, pair.guest.getSession().getSeries().round());
     }
 
     @Test void snapshotRoundTripKeepsEveryPresentationField() {
@@ -930,7 +1101,7 @@ class PeerMatchTest {
     }
 
     @Test void protocolVersionMatchesExpectedVersion() {
-        assertEquals(10, PeerMatch.protocolVersion());
+        assertEquals(11, PeerMatch.protocolVersion());
         assertEquals(PeerProtocol.VERSION, PeerMatch.protocolVersion());
     }
 
@@ -1647,5 +1818,59 @@ class PeerMatchTest {
         packet.get("echoSentAt").set(1_000_000L, "1000000");
         pair.guest.receive(encode(packet));
         assertTrue(pair.guest.isDisconnected());
+    }
+
+    @Test void postgameShowsBothRematchChoicesFromEachPlayersView() {
+        Pair pair = new Pair(new MatchSettings(1000, 0));
+        assertNull(Postgame.of(pair.guest.getSession(), pair.guest.rematch()));
+        pair.advance(61);
+        Postgame host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        Postgame guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertTrue(host.online());
+        assertEquals("Black wins", host.result());
+        assertEquals("White ran out of time", guest.reason());
+        assertEquals("YOU 0-1 OPP", host.score(), "Scores are shown in the viewer's own order");
+        assertEquals("YOU 1-0 OPP", guest.score());
+        assertEquals("me 0-1 opponent", host.shareScore());
+        assertEquals("me 1-0 opponent", guest.shareScore());
+        assertEquals(Postgame.Choice.NONE, host.own());
+        assertEquals("YOU: DECIDING", host.choiceLabel(true));
+        assertEquals("OPPONENT: DECIDING", guest.choiceLabel(false));
+
+        pair.host.requestRematch(true);
+        pair.flush();
+        host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertEquals(Postgame.Choice.SWAP, host.own());
+        assertTrue(host.waiting());
+        assertEquals("OPPONENT: SWAP COLORS", guest.choiceLabel(false), "The guest sees what the host chose");
+        assertFalse(guest.waiting());
+        assertEquals("Swap requested. Waiting for the other player...", pair.host.status());
+        assertEquals("Your opponent wants a rematch with colors swapped. Press X to accept.", pair.guest.status());
+
+        pair.press(pair.guest, Keys.R);
+        host = Postgame.of(pair.host.getSession(), pair.host.rematch());
+        guest = Postgame.of(pair.guest.getSession(), pair.guest.rematch());
+        assertEquals("OPPONENT: PLAY AGAIN", host.choiceLabel(false), "The host sees the guest's different choice");
+        assertEquals("YOU: PLAY AGAIN", guest.choiceLabel(true));
+        assertTrue(host.waiting());
+        assertTrue(guest.waiting());
+        assertTrue(pair.host.getSession().isGameOver(), "Different choices never start a round");
+        assertEquals("Rematch choices differ. R keeps colors; X swaps. Choose the same option.", pair.guest.status());
+
+        pair.press(pair.guest, Keys.X);
+        assertFalse(pair.host.getSession().isGameOver());
+        assertEquals(2, pair.guest.getSession().getSeries().round());
+        assertEquals(new PeerMatch.Rematch(false, false, false, false, false), pair.guest.rematch(),
+                "A new round clears both choices");
+        assertEquals(Side.WHITE, pair.guest.getOwnSide());
+    }
+
+    @Test void rematchStatusKeepsTheShippedWording() {
+        Pair pair = new Pair(new MatchSettings(1000, 0));
+        pair.advance(61);
+        pair.press(pair.guest, Keys.R);
+        assertEquals("Rematch requested. Waiting for the other player...", pair.guest.status());
+        assertEquals("Your opponent wants a rematch. Press R to accept.", pair.host.status());
     }
 }

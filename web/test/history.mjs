@@ -100,6 +100,8 @@ export async function checkHistory(browser) {
   const frame = () => send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget: 100 });
   await screenshot('history-result');
   assert.equal((await history()).ended, 'true');
+  await checkResultSharing(page, { mode: 'LOCAL', outcome: 'White wins', reason: 'Black ran out of time', moves: 2,
+    score: 'P1 1-0 P2', shareScore: 'P1 1-0 P2' });
   await press('KeyX', 'x', 88);
   await frame();
   await until(() => evaluate("document.getElementById('series-summary').dataset.round === '2'"), 'starting a color-swap rematch');
@@ -108,5 +110,41 @@ export async function checkHistory(browser) {
   assert.equal((await history()).moves, '0');
   assert.equal((await history()).ended, 'false');
   await screenshot('series-swapped');
-  console.log('Browser history checks passed: capture, timeout, and color-swap rematch.');
+  assert.equal(await evaluate("document.getElementById('result-share').hidden"), true, 'A new round hides result sharing');
+
+  // A solo round that ends on time shares its result in the first person, with the computer named.
+  // A fresh page keeps the paused virtual clock above from delaying the new lobby.
+  const solo = await browser.page();
+  await solo.send('Page.navigate', { url: browser.url });
+  await solo.until(() => solo.evaluate("document.getElementById('solo')?.disabled === false"), 'loading the lobby for solo');
+  await solo.evaluate("document.getElementById('match-minutes').value = '1'; document.getElementById('match-increment').value = '0'; document.getElementById('match-increment').dispatchEvent(new Event('change')); document.getElementById('solo').click()");
+  await solo.evaluate("document.querySelector('.level-choice[data-level=\"EGG\"]').click()");
+  await solo.until(() => solo.evaluate("document.body.dataset.game === 'ready' && document.body.dataset.mode === 'solo'"), 'starting a one-minute solo game');
+  await solo.send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget: 61000, maxVirtualTimeTaskStarvationCount: 10000 });
+  await solo.until(() => solo.evaluate("document.getElementById('history-summary').dataset.ended === 'true'"), 'ending the solo game on time', 60000);
+  await solo.send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget: 100 });
+  await checkResultSharing(solo, { mode: 'SOLO', outcome: 'Black wins', reason: 'White ran out of time', moves: 0,
+    score: 'YOU 0-1 AI', shareScore: 'me 0-1 computer' });
+  await solo.screenshot('solo-result-shared');
+  console.log('Browser history checks passed: capture, timeout, color-swap rematch, and local and solo result sharing.');
+}
+
+// The visible result bar shares plain text built from the round, never a room id or the page hash.
+async function checkResultSharing(page, expected) {
+  const { evaluate, until } = page;
+  await until(() => evaluate("document.getElementById('result-share').hidden === false"), `showing ${expected.mode} result sharing`);
+  const current = await evaluate('window.FlappySocial.current()');
+  for (const key of Object.keys(expected)) assert.equal(current[key], expected[key], `${expected.mode} result ${key}`);
+  const mode = { LOCAL: 'local match', SOLO: 'match against the computer' }[expected.mode];
+  const text = await evaluate(`FlappyText.get('lobby', 'share.result.text', ${JSON.stringify({ mode, outcome: expected.outcome,
+    reason: expected.reason, moves: expected.moves, score: expected.shareScore })})`);
+  assert.match(text, new RegExp(`${expected.outcome}\\. ${expected.reason}\\. Moves: ${expected.moves}\\. Score: ${expected.shareScore}\\.$`));
+  await evaluate("window.sharedResult = null; navigator.share = data => { window.sharedResult = data; return Promise.resolve(); }");
+  await evaluate("document.getElementById('share-result').click()");
+  await until(() => evaluate('!!window.sharedResult'), 'opening the share sheet');
+  assert.deepEqual(await evaluate('window.sharedResult'), { title: 'Flappy Chess result', text,
+    url: await evaluate("new URL('./', location.href).href.split('#')[0]") });
+  await until(() => evaluate("document.getElementById('share-feedback').textContent === 'Result shared.'"), 'confirming the share');
+  await evaluate("document.getElementById('save-pgn').click()");
+  await until(() => evaluate("document.getElementById('share-feedback').textContent === 'PGN downloaded.'"), 'saving the PGN');
 }
