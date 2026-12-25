@@ -38,6 +38,7 @@ public final class WebLauncher {
     }
 
     public static void main(String[] args) {
+        BrowserPreferences.prepare();
         ProgressStorage.install(new BrowserProgressStorage());
         WebProgress.publishCatalog();
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
