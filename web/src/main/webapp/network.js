@@ -612,6 +612,13 @@
       });
       peer.on('connection', candidate => {
         const compatible = candidate.metadata?.app === 'flappy-chess' && candidate.metadata?.protocol === PROTOCOL;
+        // A friend whose dial failed before opening dials again from the same peer, possibly
+        // before this side has seen that dial fail. The new dial replaces the unopened one.
+        if (host && compatible && connection && !started && !connection.open && candidate.peer === connection.peer) {
+          const stale = connection;
+          connection = null;
+          try { stale.close(); } catch {}
+        }
         if (!host || connection || !compatible) {
           const reject = () => {
             try {
@@ -624,6 +631,7 @@
           else candidate.on('open', reject);
           return;
         }
+        clearTimeout(connectTimeout);
         connectTimeout = setTimeout(() => fail(FlappyText.get('lobby', 'error.friendTimeout')), 30000);
         roomState('connecting');
         roomStatus(FlappyText.get('lobby', 'room.connecting'));

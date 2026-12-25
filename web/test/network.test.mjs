@@ -214,7 +214,8 @@ async function connection({ host = false } = {}) {
     crypto: { randomUUID: () => 'b'.repeat(32) },
     document: { body: { dataset, classList: { add() {} } }, getElementById: element, querySelectorAll: () => [],
       createElement: () => ({}), head: { appendChild: script => script.onload() } },
-    setTimeout(callback, delay) { timeouts.push({ callback, delay }); }, clearTimeout() {}, setInterval() {}, clearInterval() {}
+    setTimeout(callback, delay) { const task = { callback, delay }; timeouts.push(task); return task; },
+    clearTimeout(task) { if (task) task.cleared = true; }, setInterval() {}, clearInterval() {}
   });
   const network = window.FlappyNetwork;
   network.install((isHost, quickMatch) => starts.push({ isHost, quickMatch }), protocol);
@@ -224,7 +225,7 @@ async function connection({ host = false } = {}) {
   else element('join-form').listeners.get('submit')({ preventDefault() {} });
   await Promise.resolve();
   peers[0].emit('open');
-  const due = delay => { for (const task of timeouts.splice(0).filter(task => task.delay === delay)) task.callback(); };
+  const due = delay => { for (const task of timeouts.splice(0).filter(task => task.delay === delay && !task.cleared)) task.callback(); };
   return { network, element, dataset, peers, dials, timeouts, starts, reloads, channel, due, FlappyText };
 }
 
@@ -270,6 +271,35 @@ test('a room creator keeps the room open for a friend whose first dial failed', 
   assert.equal(JSON.stringify(starts), JSON.stringify([{ isHost: true, quickMatch: false }]));
   assert.equal(second.sent[0].type, 'match-start');
   network.bind(() => {}, () => {}, () => {});
+});
+
+test('a friend\'s redial replaces a first dial the creator has not seen fail', async () => {
+  const { network, peers, channel, element, dataset, starts, timeouts, due } = await connection({ host: true });
+  const first = channel('guest'), redial = channel('guest');
+  peers[0].emit('connection', first);
+  // The friend saw its dial fail and dials again before the creator's side of that dial ends.
+  peers[0].emit('connection', redial);
+  assert.equal(first.closed, true, 'The unopened dial is closed');
+  assert.equal(redial.sent.length, 0, 'The redial is accepted, not rejected as a third player');
+  assert.equal(dataset.roomState, 'connecting');
+  assert.equal(timeouts.filter(task => task.delay === 30000 && !task.cleared).length, 1, 'Only the redial has a connect deadline');
+  redial.open = true;
+  redial.emit('open');
+  assert.equal(JSON.stringify(starts), JSON.stringify([{ isHost: true, quickMatch: false }]));
+  network.bind(() => {}, () => {}, () => {});
+  due(30000);
+  assert.equal(element('connection-failure').hidden, true, 'A replaced dial\'s deadline cannot end the started match');
+});
+
+test('another player cannot displace a friend who is still connecting', async () => {
+  const { peers, channel } = await connection({ host: true });
+  const friend = channel('guest'), stranger = channel('stranger');
+  peers[0].emit('connection', friend);
+  peers[0].emit('connection', stranger);
+  stranger.open = true;
+  stranger.emit('open');
+  assert.equal(friend.closed, false);
+  assert.equal(stranger.sent[0].type, 'busy');
 });
 
 test('an opponent who leaves on purpose is named, and a lost network route is explained', async () => {
