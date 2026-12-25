@@ -131,7 +131,9 @@ export async function checkSocial(browser) {
   await host.screenshot('social-rematch-offered');
   await host.press('KeyX', 'x', 88);
   await pump(guest, async () => (await current(guest)).other === 'SWAP', 'showing a different host choice to the guest');
-  assert.match(await host.evaluate("document.getElementById('network-status').textContent"), /choices differ/i);
+  // The guest can see the host's choice before the host's own status line is next drawn.
+  await pump(host, () => host.evaluate("/choices differ/i.test(document.getElementById('network-status').textContent)"),
+    'telling the host that the choices differ');
   assert.equal(await host.evaluate("document.getElementById('series-summary').dataset.round"), '1', 'Different choices never start a round');
   await guest.screenshot('social-rematch-differ');
   await host.press('KeyR', 'r', 82);
