@@ -181,8 +181,9 @@
       text('mobile-dialog-note', promotion ? single && ownSide !== state.turn ? window.FlappyText.get('mobile', 'dialog.promotion.waiting')
           : window.FlappyText.get('mobile', 'dialog.promotion.choose')
           : state.tutorial && (state.finished || state.complete) ? state.instruction + (state.score ? '\n' + state.score.replace(/\n/g, ' · ') : '')
-            : state.ownSide ? window.FlappyText.get('mobile', 'dialog.rematch', { reason: state.reason || '', status: byId('network-status').textContent })
-              : state.reason || '');
+            // A result shows only its reason: the summary and button marks below carry the score and
+            // both rematch choices, and the online bar keeps the connection status.
+            : state.reason || '');
     }
   };
 })();

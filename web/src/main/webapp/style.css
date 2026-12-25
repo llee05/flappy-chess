@@ -205,7 +205,10 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   .pad-buttons .dash { grid-area: dash; }
   .pad-buttons .carry { grid-area: carry; font-size: 12px; }
   #mobile-dialog { padding: 12px; }
-  #mobile-dialog h2 { font-size: 16px; }
+  #mobile-dialog h2 { margin-bottom: 6px; font-size: 16px; }
+  /* A result fits the board-sized dialog on short phones: tighter text, same 44px targets. */
+  #mobile-dialog p { margin-bottom: 8px; }
+  #mobile-dialog .result-summary { line-height: 1.35; }
 }
 
 /* Parchment lobby. All artwork is decorative; controls remain native HTML. */

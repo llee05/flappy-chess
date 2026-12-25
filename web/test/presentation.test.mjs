@@ -27,6 +27,16 @@ test('ended result takes precedence over a pending promotion', async () => {
   assert.equal(byId('touch-first').hidden, true);
 });
 
+test('online result note shows only the reason, not the rematch rule or connection status', async () => {
+  const { window, byId } = await mobile();
+  byId('history-summary').dataset.ended = 'true';
+  byId('network-status').textContent = 'You are P2 / guest / Black. A/D or arrows, Space/Up, E/Enter.';
+  window.FlappyMobile.present({ ...playing, ownSide: 'BLACK', result: 'Black wins', reason: 'White ran out of time' });
+  assert.equal(byId('mobile-dialog-title').textContent, 'Black wins');
+  assert.equal(byId('mobile-dialog-note').textContent, 'White ran out of time');
+  assert.equal(byId('mobile-result').hidden, false);
+});
+
 test('live promotion still offers choices only to its owner', async () => {
   const { window, byId } = await mobile();
   window.FlappyMobile.present({ ...playing, promotion: true, ownSide: 'WHITE' });
