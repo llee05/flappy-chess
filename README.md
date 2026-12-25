@@ -250,7 +250,8 @@ keep the match's time control. The browser remembers your last choice. Flight Sc
 The desktop opens a **New match** setup screen. Use **Up/Down** or **Tab** to
 select an option, **Left/Right** or **Space** to change it, and **Enter** to start.
 The highlighted choice shows keyboard focus. You can also click choices and **Start**.
-Match setup cannot be reopened during play.
+The **Skin** row previews the classic bird and each skin you have unlocked; starting
+the match saves the choice. Match setup cannot be reopened during play.
 
 For solo play in the browser, choose **VS AI**, then pick a chess level; the game
 starts straight away. The picker preselects your last level, and **Back** or
@@ -422,7 +423,8 @@ Achievements unlock optional bird skins: finish the pawn lesson (Scarf), earn an
 (Goggles), earn a medal on one drill with both gravities (Feather), finish the scored
 course (Cap), finish it cleanly (Laurel), earn gold on all four drills (Crown), and
 finish an online match (Bowtie). Choose a skin in the browser lobby's **Settings**,
-which also lists your medals and what each locked skin needs. Skins are cosmetic: they
+which also lists your medals and what each locked skin needs, or in the desktop's
+**New match** setup screen. Skins are cosmetic: they
 only change the look of the bird you control (your bird in solo, Flight School and
 online play, and Player 1's bird in local play). They never change physics, hitboxes,
 input or timing, and they are never sent to the other player.

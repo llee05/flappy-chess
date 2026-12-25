@@ -16,6 +16,12 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'Lobby must fit a phone');
   await screenshot('mobile-lobby');
   await checkLayoutMatrix(page, 'the lobby');
+  // A returning player's lobby (pawn lesson recorded) also keeps Play on the first screen.
+  await evaluate(`localStorage.setItem('flappy-chess-progress', '{"schema":1,"medals":{},"achievements":["FIRST_FLIGHT"]}'); location.reload()`);
+  await until(() => evaluate("document.getElementById('play')?.disabled === false && document.getElementById('onboarding').dataset.visitor === 'returning'"), 'loading the returning mobile lobby');
+  await checkLayoutMatrix(page, 'the returning lobby');
+  await evaluate("localStorage.removeItem('flappy-chess-progress'); location.reload()");
+  await until(() => evaluate("document.getElementById('play')?.disabled === false && document.getElementById('onboarding').dataset.visitor === 'new'"), 'reloading the first-visit mobile lobby');
   await evaluate("document.getElementById('match-minutes').value = '1'; document.getElementById('match-minutes').dispatchEvent(new Event('change')); document.getElementById('play').click()");
   // The active clock may already have ticked by the first rendered frame on a
   // slower browser. Readiness comes from the game and HUD, not an exact second.
@@ -280,7 +286,7 @@ export const LAYOUT_SIZES = [
 
 // Every visible control fits the viewport and its safe area, is at least 44px,
 // keeps 8px from its neighbours, uses readable text and never sits beside Flap
-// when it drops a piece. Returns the problems found instead of failing on the first.
+// when it drops a piece. In the lobby, Play is on the first screen. Returns the problems found instead of failing on the first.
 export async function layoutProblems(evaluate) {
   return evaluate(`(() => {
     const problems = [];
@@ -311,6 +317,12 @@ export async function layoutProblems(evaluate) {
       if (!scrolls && (rect.x < safe.x - 0.5 || rect.right > safe.right + 0.5 || rect.y < safe.y - 0.5 || rect.bottom > safe.bottom + 0.5)) {
         problems.push('outside safe area ' + label(control) + ' ' + JSON.stringify({ x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom }));
       }
+    }
+    // The lobby's first screen always shows Play, the first mode, without scrolling.
+    const play = document.getElementById('matchmake');
+    if (!playing && !document.body.dataset.roomState && shown(play)) {
+      const bottom = box(play).bottom + document.getElementById('welcome').scrollTop;
+      if (bottom > safe.bottom + 0.5) problems.push('Play below the first screen: ' + bottom.toFixed(1) + ' > ' + safe.bottom);
     }
     if (playing && mobile) {
       const touchControls = controls.filter(control => control.closest('#touch-controls, .match-actions, #mobile-school-actions, #mobile-dialog'));

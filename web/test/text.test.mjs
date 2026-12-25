@@ -42,3 +42,21 @@ test('data-text elements are filled on load and when applied again', () => {
   text.apply({ querySelectorAll: () => [later] });
   assert.equal(later.textContent, 'Room {room} for {who}. {missing} stays.');
 });
+
+test('lobby status lines name the lobby buttons as they are labelled', async () => {
+  const { contentText } = await import('./dom-fixture.mjs');
+  const text = await contentText();
+  const html = await readFile(new URL('../src/main/webapp/index.html', import.meta.url), 'utf8');
+  const label = id => html.match(new RegExp(`id="${id}"[^>]*><span class="mode-label">([^<]+)</span>`))[1];
+  assert.equal(label('matchmake'), 'Play');
+  const timeout = text.get('lobby', 'status.searchTimeout');
+  assert.match(timeout, new RegExp(`\\b${label('matchmake')}\\b`), 'The search timeout points to the Play button');
+  assert.match(timeout, new RegExp(label('challenge'), 'i'), 'and to Challenge a friend');
+  for (const [namespace, key] of [['lobby', 'status.searchTimeout'], ['lobby', 'status.searchCancelled'],
+    ['lobby', 'search.title'], ['lobby', 'search.note'], ['lobby', 'status.ready.new'], ['lobby', 'status.ready.returning']]) {
+    assert.doesNotMatch(text.get(namespace, key), /Find Random Match|matchmaking queue/i, `${namespace}:${key}`);
+  }
+  // Returning players have finished the lesson; only first-time players are pointed to Flight School.
+  assert.match(text.get('lobby', 'status.ready.new'), /Flight School/);
+  assert.doesNotMatch(text.get('lobby', 'status.ready.returning'), /Flight School/);
+});

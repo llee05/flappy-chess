@@ -205,7 +205,10 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   .pad-buttons .dash { grid-area: dash; }
   .pad-buttons .carry { grid-area: carry; font-size: 12px; }
   #mobile-dialog { padding: 12px; }
-  #mobile-dialog h2 { font-size: 16px; }
+  #mobile-dialog h2 { margin-bottom: 6px; font-size: 16px; }
+  /* A result fits the board-sized dialog on short phones: tighter text, same 44px targets. */
+  #mobile-dialog p { margin-bottom: 8px; }
+  #mobile-dialog .result-summary { line-height: 1.35; }
 }
 
 /* Parchment lobby. All artwork is decorative; controls remain native HTML. */
@@ -674,4 +677,19 @@ body[data-connection="closed"] #result-share { display: none; }
 @media (max-width: 720px) {
   .skin-choices { grid-template-columns: 1fr; }
   #progress-medals th, #progress-medals td { padding: 5px; }
+}
+
+/*
+ * Short landscape phones: the first screen keeps Play in view. The title shrinks and the first-visit
+ * card keeps only its Flight School button and chess-move link; its heading and help stay available to
+ * screen readers, and the lesson itself teaches the controls.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  #welcome .lobby-page { padding-top: max(8px, env(safe-area-inset-top)); }
+  .lobby-hero { width: min(300px, 56vw); }
+  .lobby-menu-card { margin-top: 16px; }
+  .onboarding { margin-bottom: 10px; padding: 4px 10px; }
+  .onboarding[data-visitor="new"] > .onboarding-new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .onboarding-actions { flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px; }
+  .onboarding[data-visitor="returning"] { padding: 0 6px; }
 }

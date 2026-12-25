@@ -20,6 +20,8 @@ import com.example.flappychess.model.BirdSkin;
 import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
 import com.github.bhlangonijr.chesslib.Side;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import com.example.flappychess.view.GameRenderer;
@@ -49,6 +51,8 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private Consumer<NextStep> lobbyRoute;
     private ProgressRules progress;
     private String equippedSkin;
+    /** Desktop preferences shared with the sound setting; {@code skin.equipped} names the chosen skin. */
+    private static final String DESKTOP_PREFERENCES = "flappy-chess-settings", DESKTOP_SKIN = "skin.equipped";
     private BirdSkin skin = BirdSkin.CLASSIC;
 
     public FlappyChessGame() { this(false); }
@@ -96,7 +100,10 @@ public final class FlappyChessGame extends ApplicationAdapter {
         if (equippedSkin == null) equippedSkin = desktopSkin();
         skin = progress.resolveSkin(equippedSkin);
         restart(startInSchool);
-        if (waitingToStart) setup = new MatchSetup(settings, solo);
+        if (waitingToStart) {
+            setup = new MatchSetup(settings, solo);
+            setup.offerSkins(unlockedSkins(), skin);
+        }
     }
 
     private void restart(boolean tutorial) {
@@ -147,6 +154,10 @@ public final class FlappyChessGame extends ApplicationAdapter {
                     if (point.x >= 580 && point.x <= 1020) {
                         if (point.y >= 430 && point.y <= 480) { setup.focus(MatchSetup.Option.TIME); setup.changeTime(1); }
                         if (point.y >= 354 && point.y <= 404) { setup.focus(MatchSetup.Option.INCREMENT); setup.changeIncrement(1); }
+                    }
+                    if (point.x >= 580 && point.x <= 1020 && point.y >= 140 && point.y <= 180) {
+                        setup.focus(MatchSetup.Option.SKIN);
+                        setup.changeSkin(1);
                     }
                     if (point.x >= 650 && point.x <= 950 && point.y >= 260 && point.y <= 320) startConfiguredMatch();
                     return true;
@@ -228,9 +239,21 @@ public final class FlappyChessGame extends ApplicationAdapter {
     }
     private static String desktopSkin() {
         try {
-            return Gdx.app.getPreferences("flappy-chess-settings").getString("skin.equipped", "");
+            return Gdx.app.getPreferences(DESKTOP_PREFERENCES).getString(DESKTOP_SKIN, "");
         } catch (RuntimeException unavailable) {
             return ""; // Preferences are optional; the classic bird is the default.
+        }
+    }
+    private List<BirdSkin> unlockedSkins() {
+        List<BirdSkin> unlocked = new ArrayList<>();
+        for (BirdSkin option : BirdSkin.values()) if (progress.store().isUnlocked(option)) unlocked.add(option);
+        return unlocked;
+    }
+    private static void saveDesktopSkin(String name) {
+        try {
+            Gdx.app.getPreferences(DESKTOP_PREFERENCES).putString(DESKTOP_SKIN, name).flush();
+        } catch (RuntimeException unavailable) {
+            // The choice still applies to this session when preferences cannot be written.
         }
     }
     public GameSession getSession() { return session; }
@@ -238,6 +261,10 @@ public final class FlappyChessGame extends ApplicationAdapter {
     private void startConfiguredMatch() {
         settings = setup.settings();
         solo = setup.soloSettings();
+        if (setup.skin() != skin) {
+            setEquippedSkin(setup.skin().name());
+            saveDesktopSkin(equippedSkin);
+        }
         setup = null;
         waitingToStart = false;
         restart(false);

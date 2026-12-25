@@ -45,6 +45,14 @@ public final class GameRenderer implements Disposable {
     static final float SQUARE_HEIGHT = 78;
     static final float BOARD_WIDTH = SQUARE_WIDTH * 8;
     static final float BOARD_HEIGHT = SQUARE_HEIGHT * 8;
+    /**
+     * Scored-summary text in the right-hand panel: first line top, lowest allowed line top (the last
+     * line ends 4px above the top of the bird portrait, which reaches y 512), usual spacing.
+     */
+    static final float PANEL_SUMMARY_TOP = 700;
+    static final float PANEL_PORTRAIT_TOP = 460 + 8 * 6.5f;
+    static final float PANEL_SUMMARY_LAST = PANEL_PORTRAIT_TOP + 4 + PixelFont.GLYPH_HEIGHT * 2;
+    static final float PANEL_LINE_SPACING = 26;
     private static final Color LIGHT = Color.valueOf("ffe9c3");
     private static final Color LIGHT_EDGE = Color.valueOf("dfc69e");
     private static final Color LIGHT_SHINE = Color.valueOf("fff0cf");
@@ -92,6 +100,7 @@ public final class GameRenderer implements Disposable {
     private boolean reducedMotion;
     private boolean inviteAvailable;
     private final GameContent onboarding = new GameContent("onboarding");
+    private final GameContent progressText = new GameContent("progress");
     private BirdSkin whiteSkin = BirdSkin.CLASSIC, blackSkin = BirdSkin.CLASSIC;
 
     public GameRenderer() { this(false); }
@@ -370,10 +379,11 @@ public final class GameRenderer implements Disposable {
         drawBirdSprite(Side.BLACK, 284, 464, 6.5f, false, 0);
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
         if (school != null && school.canScore()) {
-            float y = 694;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float y = PANEL_SUMMARY_TOP, spacing = panelLineSpacing(lines.length);
+            for (String line : lines) {
                 text(line, 1228, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         } else drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
@@ -388,6 +398,16 @@ public final class GameRenderer implements Disposable {
                 lessonText(school.controls(false), 330, CREAM, 1220, 16);
             }
         }
+    }
+
+    /**
+     * Spacing for the scored summary in the right-hand panel (1212..1436 x 492..714). Short summaries
+     * keep the usual spacing; long ones tighten so the last line stays inside the panel, above the
+     * bird portrait below it.
+     */
+    static float panelLineSpacing(int lines) {
+        if (lines <= 1) return PANEL_LINE_SPACING;
+        return Math.min(PANEL_LINE_SPACING, (PANEL_SUMMARY_TOP - PANEL_SUMMARY_LAST) / (lines - 1));
     }
 
     private float lessonText(String value, float y, Color color) {
@@ -748,7 +768,7 @@ public final class GameRenderer implements Disposable {
     private void setupOverlay(MatchSetup setup) {
         beginShapes();
         drawMenuSky();
-        stepped(492, 146, 616, 510, PANEL, EDGE);
+        stepped(492, 96, 616, 560, PANEL, EDGE);
         stepped(580, 500, 216, 44, CARD, EDGE);
         stepped(804, 500, 216, 44, CARD, EDGE);
         stepped(580, 430, 440, 50, CARD, EDGE);
@@ -756,6 +776,7 @@ public final class GameRenderer implements Disposable {
         stepped(650, 260, 300, 60, MINT, INK);
         stepped(580, 196, 216, 40, CARD, EDGE);
         stepped(804, 196, 216, 40, CARD, EDGE);
+        stepped(580, 140, 440, 40, CARD, EDGE);
         float[] focus = switch (setup.focus()) {
             case OPPONENT -> new float[] {580, 500, 216, 44};
             case COLOR -> new float[] {804, 500, 216, 44};
@@ -763,6 +784,7 @@ public final class GameRenderer implements Disposable {
             case INCREMENT -> new float[] {580, 354, 440, 50};
             case CHESS -> new float[] {580, 196, 216, 40};
             case FLIGHT -> new float[] {804, 196, 216, 40};
+            case SKIN -> new float[] {580, 140, 440, 40};
             case START -> new float[] {650, 260, 300, 60};
         };
         outline(focus[0] - 4, focus[1] - 4, focus[2] + 8, focus[3] + 8, 3, GOLD_BRIGHT);
@@ -779,7 +801,12 @@ public final class GameRenderer implements Disposable {
         centered("START", 800, 298, 2, INK);
         centered("CHESS " + setup.chessLabel(), 688, 224, setup.chessLabel().length() > 7 ? 1 : 2, CREAM);
         centered("FLIGHT " + setup.flightLabel(), 912, 224, 2, CREAM);
-        centered("ENTER STARTS - TAB SELECTS", 800, 184, 2, MUTED);
+        // The equipped skin on the bird it will dress, as the match draws it.
+        batch.draw(sprites.bird(setup.skinSide(), 0, setup.skin()), 594, 144, 32, 32);
+        centered(progressText.format("skins.setup",
+                "skin", progressText.get(setup.skin().nameKey()).toUpperCase(Locale.ROOT),
+                "unlocked", setup.skinCount(), "total", BirdSkin.values().length), 820, 167, 2, GOLD);
+        centered("ENTER STARTS - TAB SELECTS", 800, 128, 2, MUTED);
         batch.end();
     }
 
