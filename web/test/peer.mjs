@@ -153,6 +153,7 @@ await withBrowser(async browser => {
   await third.evaluate("document.getElementById('join').click()");
   await third.until(() => failure(third), 'rejecting a third player');
   assert.match(await third.evaluate("document.getElementById('failure-message').textContent"), /already has two players/);
+  await third.close();
   assert.equal(await failure(host), false);
   assert.equal(await failure(guest), false);
 
@@ -218,6 +219,7 @@ await withBrowser(async browser => {
   await pumpUntil(guest, "document.getElementById('connection-failure').hidden === false", 'reporting a nonexistent room');
   assert.match(await guest.evaluate("document.getElementById('failure-message').textContent"), /Room not found/);
   assert.equal(await guest.evaluate("document.getElementById('failure-title').textContent"), 'COULD NOT CONNECT');
+  await Promise.all([host.close(), guest.close()]);
   await checkConnectionRetry(browser);
   await checkReliability(browser);
   await checkSocial(browser);

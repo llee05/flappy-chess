@@ -96,5 +96,6 @@ export async function checkConnectionRetry(browser) {
       await page.until(() => page.evaluate("!document.body?.dataset.game && document.getElementById('host')?.disabled === false"), `${label}: leaving`);
     }
   }
+  await Promise.all([host.close(), guest.close()]);
   console.log('Connection retry checks passed: visible feedback on both cards, redial with and without the creator noticing.');
 }

@@ -115,7 +115,18 @@ export async function withBrowser(run, { signaling = false } = {}) {
       // Each page represents a separate player's foreground browser.
       await send('Emulation.setFocusEmulationEnabled', { enabled: true });
       await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
-      return { send, evaluate, key, press, screenshot, until };
+      // Ends this device's browser. A finished page would otherwise keep rendering
+      // WebGL in software and slow every later check on a small runner.
+      const close = async () => {
+        socket.close();
+        if (browser.exitCode !== null || browser.signalCode !== null) return;
+        const exited = new Promise(resolve => browser.once('exit', resolve));
+        browser.kill('SIGTERM');
+        const timer = setTimeout(() => browser.kill('SIGKILL'), 5000);
+        await exited;
+        clearTimeout(timer);
+      };
+      return { send, evaluate, key, press, screenshot, until, close };
     };
     await run({ page, reports, url: `http://127.0.0.1:${server.address().port}/flappy-chess/` });
     assert.deepEqual(failures, []);

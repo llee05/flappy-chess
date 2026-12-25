@@ -149,6 +149,7 @@ export async function checkReliability(browser) {
     assert.equal(await host.evaluate("document.getElementById('failure-title').textContent"), 'CONNECTION ENDED');
     await thaw(guest);
     await guest.until(() => failed(guest), 'ending the match for the returning guest', 30000);
+    await Promise.all([host.close(), guest.close()]);
   }
 
   // 3. A disconnect while the creator chooses a promotion freezes the choice.
@@ -171,6 +172,7 @@ export async function checkReliability(browser) {
     assert.equal(after.moves, before.moves);
     assert.equal(after.clock, before.clock, 'Clocks stop with the connection');
     await host.screenshot('online-promotion-disconnected');
+    await Promise.all([host.close(), guest.close()]);
   }
 
   // 4. A rematch request cannot start a round once the other player has gone.
@@ -193,6 +195,7 @@ export async function checkReliability(browser) {
     await sleep(800);
     assert.equal(await guest.evaluate("document.getElementById('series-summary').dataset.round"), '1', 'No round starts after a disconnect');
     assert.equal(await guest.evaluate("document.getElementById('history-summary').dataset.ended"), 'true');
+    await Promise.all([host.close(), guest.close()]);
   }
   console.log('Reliability checks passed: away and frozen tabs, quality warnings, host recovery, promotion and rematch disconnects.');
 }
