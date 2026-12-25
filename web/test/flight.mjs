@@ -163,6 +163,8 @@ export async function checkOnboarding(browser) {
     await send('Page.navigate', { url: browser.url });
     await until(() => evaluate("document.getElementById('onboarding-start')?.disabled === false"), 'loading the onboarding lobby');
     assert.equal(await evaluate("document.getElementById('onboarding').dataset.visitor"), 'new', 'A fresh profile is recommended Flight School');
+    assert.equal(await evaluate("document.getElementById('status').textContent"), 'Start with Flight School, or choose a mode.',
+      'The ready status points a first-time player to Flight School');
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-start')).display !== 'none'"), true);
     assert.equal(await evaluate("document.getElementById('onboarding-controls').dataset.input"), 'keyboard');
     assert.match(await evaluate("document.getElementById('onboarding-controls').textContent"), /SPACE flap.*\n.*UP flap/s);
@@ -232,6 +234,8 @@ export async function checkOnboarding(browser) {
     await evaluate(`localStorage.setItem('flappy-chess-progress', '{"schema":1,"medals":{},"achievements":["FIRST_FLIGHT"]}'); location.reload()`);
     await until(() => evaluate("document.getElementById('onboarding-moves')?.disabled === false"), 'loading the returning lobby');
     assert.equal(await evaluate("document.getElementById('onboarding').dataset.visitor"), 'returning');
+    assert.equal(await evaluate("document.getElementById('status').textContent"), 'Choose a mode to play.',
+      'A returning player is no longer told to try Flight School');
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-start')).display"), 'none');
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-moves')).display !== 'none'"), true);
     await screenshot('onboarding-lobby-returning');

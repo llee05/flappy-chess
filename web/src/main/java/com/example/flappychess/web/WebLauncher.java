@@ -269,10 +269,10 @@ public final class WebLauncher {
     @JSBody(script = "return new URL('.', document.baseURI).href;")
     private static native String assetBaseUrl();
 
-    @JSBody(script = "document.getElementById('play').disabled = false; document.getElementById('tutorial').disabled = false; document.getElementById('solo').disabled = false; document.getElementById('status').textContent = 'Try Flight School, the computer, or a friend.';")
+    @JSBody(script = "document.getElementById('play').disabled = false; document.getElementById('tutorial').disabled = false; document.getElementById('solo').disabled = false; const firstVisit = !window.FlappyOnboarding || window.FlappyOnboarding.firstVisit(); document.getElementById('status').textContent = firstVisit ? window.FlappyText.get('lobby', 'status.ready.new') : window.FlappyText.get('lobby', 'status.ready.returning');")
     private static native void enablePlay();
 
-    @JSBody(script = "document.getElementById('play').disabled = true; document.getElementById('tutorial').disabled = true; document.getElementById('solo').disabled = true; document.getElementById('matchmake').disabled = true; document.getElementById('host').disabled = true; document.getElementById('join').disabled = true; document.getElementById('status').textContent = 'Preparing the board...';")
+    @JSBody(script = "document.getElementById('play').disabled = true; document.getElementById('tutorial').disabled = true; document.getElementById('solo').disabled = true; document.getElementById('matchmake').disabled = true; document.getElementById('host').disabled = true; document.getElementById('join').disabled = true; document.getElementById('status').textContent = window.FlappyText.get('lobby', 'status.starting');")
     private static native void showLoading();
 
     @JSBody(params = "tutorial", script = "document.getElementById('welcome').hidden = true; document.getElementById('canvas').focus(); document.body.dataset.game = 'ready'; document.body.dataset.mode = tutorial ? 'tutorial' : 'local'; const note = document.getElementById('solo-fallback-note'); if (note) note.hidden = true; const solo = document.getElementById('solo-summary'); if (solo) delete solo.dataset.fallback;")
