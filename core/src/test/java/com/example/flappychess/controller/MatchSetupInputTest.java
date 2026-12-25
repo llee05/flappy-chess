@@ -2,7 +2,11 @@ package com.example.flappychess.controller;
 
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.InputMultiplexer;
+import com.example.flappychess.model.BirdSkin;
 import com.example.flappychess.model.MatchSettings;
+import com.example.flappychess.model.SoloSettings;
+import com.github.bhlangonijr.chesslib.Side;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -43,7 +47,7 @@ class MatchSetupInputTest {
         MatchSetupInput input = new MatchSetupInput(() -> setup, starts::incrementAndGet);
         input.keyDown(Keys.SPACE);
         assertNotNull(setup.soloSettings());
-        for (int i = 0; i < 7; i++) input.keyDown(Keys.TAB);
+        for (int i = 0; i < MatchSetup.Option.values().length; i++) input.keyDown(Keys.TAB);
         assertEquals(MatchSetup.Option.OPPONENT, setup.focus());
         input.keyDown(Keys.UP);
         assertEquals(MatchSetup.Option.START, setup.focus());
@@ -59,5 +63,42 @@ class MatchSetupInputTest {
         input.keyDown(Keys.LEFT);
         input.keyDown(Keys.RIGHT);
         assertEquals(flight, setup.flightLabel());
+    }
+
+    @Test void skinRowOffersTheClassicBirdAndUnlockedSkinsOnly() {
+        MatchSetup setup = new MatchSetup(MatchSettings.DEFAULT);
+        MatchSetupInput input = new MatchSetupInput(() -> setup, () -> { });
+        assertEquals(BirdSkin.CLASSIC, setup.skin(), "Without progress only the classic bird is offered");
+        assertEquals(1, setup.skinCount());
+        setup.focus(MatchSetup.Option.SKIN);
+        input.keyDown(Keys.RIGHT);
+        assertEquals(BirdSkin.CLASSIC, setup.skin());
+
+        // Locked skins and the classic bird's own entry are never duplicated or offered.
+        setup.offerSkins(List.of(BirdSkin.BOWTIE, BirdSkin.SCARF, BirdSkin.CLASSIC), BirdSkin.SCARF);
+        assertEquals(3, setup.skinCount());
+        assertEquals(BirdSkin.SCARF, setup.skin(), "The equipped skin is selected first");
+        input.keyDown(Keys.RIGHT);
+        assertEquals(BirdSkin.BOWTIE, setup.skin());
+        input.keyDown(Keys.RIGHT);
+        assertEquals(BirdSkin.CLASSIC, setup.skin(), "Right wraps to the classic bird");
+        input.keyDown(Keys.LEFT);
+        assertEquals(BirdSkin.BOWTIE, setup.skin());
+        input.keyDown(Keys.SPACE);
+        assertEquals(BirdSkin.CLASSIC, setup.skin(), "Space changes the focused skin like the other options");
+        setup.offerSkins(List.of(), BirdSkin.CROWN);
+        assertEquals(BirdSkin.CLASSIC, setup.skin(), "A locked equipped skin falls back to the classic bird");
+        assertEquals(MatchSettings.DEFAULT, setup.settings(), "The skin never changes the match settings");
+    }
+
+    @Test void skinDressesPlayerOnesBirdOrTheHumansBirdAgainstTheComputer() {
+        MatchSetup setup = new MatchSetup(MatchSettings.DEFAULT);
+        assertEquals(Side.WHITE, setup.skinSide());
+        setup.toggleOpponent();
+        setup.changeColor();
+        assertEquals(SoloSettings.DEFAULT.humanSide().flip(), setup.soloSettings().humanSide());
+        assertEquals(setup.soloSettings().humanSide(), setup.skinSide());
+        setup.toggleOpponent();
+        assertEquals(Side.WHITE, setup.skinSide(), "Local play dresses Player 1's bird, White in round one");
     }
 }

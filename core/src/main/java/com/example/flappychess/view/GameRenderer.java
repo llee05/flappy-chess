@@ -100,6 +100,7 @@ public final class GameRenderer implements Disposable {
     private boolean reducedMotion;
     private boolean inviteAvailable;
     private final GameContent onboarding = new GameContent("onboarding");
+    private final GameContent progressText = new GameContent("progress");
     private BirdSkin whiteSkin = BirdSkin.CLASSIC, blackSkin = BirdSkin.CLASSIC;
 
     public GameRenderer() { this(false); }
@@ -767,7 +768,7 @@ public final class GameRenderer implements Disposable {
     private void setupOverlay(MatchSetup setup) {
         beginShapes();
         drawMenuSky();
-        stepped(492, 146, 616, 510, PANEL, EDGE);
+        stepped(492, 96, 616, 560, PANEL, EDGE);
         stepped(580, 500, 216, 44, CARD, EDGE);
         stepped(804, 500, 216, 44, CARD, EDGE);
         stepped(580, 430, 440, 50, CARD, EDGE);
@@ -775,6 +776,7 @@ public final class GameRenderer implements Disposable {
         stepped(650, 260, 300, 60, MINT, INK);
         stepped(580, 196, 216, 40, CARD, EDGE);
         stepped(804, 196, 216, 40, CARD, EDGE);
+        stepped(580, 140, 440, 40, CARD, EDGE);
         float[] focus = switch (setup.focus()) {
             case OPPONENT -> new float[] {580, 500, 216, 44};
             case COLOR -> new float[] {804, 500, 216, 44};
@@ -782,6 +784,7 @@ public final class GameRenderer implements Disposable {
             case INCREMENT -> new float[] {580, 354, 440, 50};
             case CHESS -> new float[] {580, 196, 216, 40};
             case FLIGHT -> new float[] {804, 196, 216, 40};
+            case SKIN -> new float[] {580, 140, 440, 40};
             case START -> new float[] {650, 260, 300, 60};
         };
         outline(focus[0] - 4, focus[1] - 4, focus[2] + 8, focus[3] + 8, 3, GOLD_BRIGHT);
@@ -798,7 +801,12 @@ public final class GameRenderer implements Disposable {
         centered("START", 800, 298, 2, INK);
         centered("CHESS " + setup.chessLabel(), 688, 224, setup.chessLabel().length() > 7 ? 1 : 2, CREAM);
         centered("FLIGHT " + setup.flightLabel(), 912, 224, 2, CREAM);
-        centered("ENTER STARTS - TAB SELECTS", 800, 184, 2, MUTED);
+        // The equipped skin on the bird it will dress, as the match draws it.
+        batch.draw(sprites.bird(setup.skinSide(), 0, setup.skin()), 594, 144, 32, 32);
+        centered(progressText.format("skins.setup",
+                "skin", progressText.get(setup.skin().nameKey()).toUpperCase(Locale.ROOT),
+                "unlocked", setup.skinCount(), "total", BirdSkin.values().length), 820, 167, 2, GOLD);
+        centered("ENTER STARTS - TAB SELECTS", 800, 128, 2, MUTED);
         batch.end();
     }
 
