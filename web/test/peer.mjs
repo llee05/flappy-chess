@@ -109,9 +109,21 @@ await withBrowser(async browser => {
   await guest.until(() => guest.evaluate("document.getElementById('action-feedback').textContent.startsWith('Illegal drop')"), 'synchronizing invalid-drop feedback');
   assert.equal((await summary(guest)).carrier, 'White');
   await guest.screenshot('online-illegal-drop');
-  await flyToRank(host, { birdY: hostBirdY(true), flap: () => host.press('Space', ' ', 32),
-    white: true, top: 500, bottom: 600, label: 'flying White to e3' });
-  await host.press('KeyE', 'e', 69);
+  // A slow runner can deliver the drop after the bird has fallen back to e2, which
+  // only cancels the pickup. The creator's board shows which happened; pick up and fly again.
+  const flyWhite = (top, bottom, label) => flyToRank(host, { birdY: hostBirdY(true), flap: () => host.press('Space', ' ', 32),
+    white: true, top, bottom, label });
+  for (let attempt = 1; ; attempt++) {
+    await flyWhite(500, 600, 'flying White to e3');
+    await host.press('KeyE', 'e', 69);
+    await host.until(async () => { const state = await summary(host); return state.lastMove || state.carrier !== 'White'; },
+      'dropping White on e3');
+    if ((await summary(host)).lastMove) break;
+    assert(attempt < 4, 'Could not drop White on e3');
+    await flyWhite(600, 700, 'flying White back to e2');
+    await host.press('KeyE', 'e', 69);
+    await host.until(async () => (await summary(host)).carrier === 'White', 'picking up the e2 pawn again', 2000).catch(() => {});
+  }
   await guest.until(async () => (await summary(guest)).lastMove === 'e3', 'synchronizing White move');
   assert.equal((await summary(host)).turn, 'Black');
   assert.equal((await summary(guest)).turn, 'Black');
