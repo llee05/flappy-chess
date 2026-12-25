@@ -49,7 +49,7 @@ async function openLobby(page, url, invited = false) {
 async function started(host, guest, label) {
   for (const [page, side] of [[host, 'WHITE'], [guest, 'BLACK']]) {
     await page.until(async () => {
-      assert.equal(await failed(page), false, await page.evaluate("document.getElementById('failure-message').textContent"));
+      assert.equal(await failed(page), false, `${label}, ${side}: ` + await page.evaluate("document.getElementById('failure-message').textContent"));
       return page.evaluate("document.body.dataset.game === 'ready' && document.body.dataset.connection === 'open'");
     }, `${label}: starting the match as ${side}`);
     assert.equal(await page.evaluate('document.body.dataset.side'), side);
