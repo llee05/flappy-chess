@@ -191,6 +191,11 @@ await withBrowser(async browser => {
   await advance(100);
   await sleep(200);
   for (const page of [host, guest]) {
+    // Each status line is redrawn on that page's next frame after the other choice arrives.
+    await page.until(async () => {
+      await advance(100);
+      return page.evaluate("/choices differ/i.test(document.getElementById('network-status').textContent)");
+    }, 'showing that the rematch choices differ');
     assert.match(await page.evaluate("document.getElementById('network-status').textContent"), /choices differ/i);
     assert.equal(await page.evaluate("document.getElementById('network-status').getBoundingClientRect().width > 0"), true,
       'Rematch disagreement must be visible');
