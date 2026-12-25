@@ -3,6 +3,7 @@ import { withBrowser, sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
 import { desktopBirdY, flyToRank } from './flight.mjs';
 import { checkReliability } from './reliability.mjs';
+import { checkConnectionRetry } from './retry.mjs';
 import { checkSocial } from './social.mjs';
 import { checkOnlineProgress } from './progress.mjs';
 
@@ -217,6 +218,7 @@ await withBrowser(async browser => {
   await pumpUntil(guest, "document.getElementById('connection-failure').hidden === false", 'reporting a nonexistent room');
   assert.match(await guest.evaluate("document.getElementById('failure-message').textContent"), /Room not found/);
   assert.equal(await guest.evaluate("document.getElementById('failure-title').textContent"), 'COULD NOT CONNECT');
+  await checkConnectionRetry(browser);
   await checkReliability(browser);
   await checkSocial(browser);
   console.log(`WebRTC peer checks passed. Screenshots: ${browser.reports}`);
