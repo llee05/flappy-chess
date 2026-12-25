@@ -11,6 +11,8 @@ import java.util.Map;
 
 /** Original 5x7 lettering. Integer scales keep both the HUD and SAN journal crisp. */
 final class PixelFont implements Disposable {
+    /** Glyph height in font pixels; drawn text spans {@code GLYPH_HEIGHT * scale} below its top. */
+    static final int GLYPH_HEIGHT = 7;
     private final Texture texture;
     private final TextureRegion[] glyphs = new TextureRegion[128];
 
@@ -151,7 +153,7 @@ final class PixelFont implements Disposable {
             }
             TextureRegion glyph = letter < glyphs.length ? glyphs[letter] : null;
             if (glyph == null) glyph = glyphs['?'];
-            batch.draw(glyph, x, top - 7 * scale, 5 * scale, 7 * scale);
+            batch.draw(glyph, x, top - GLYPH_HEIGHT * scale, 5 * scale, GLYPH_HEIGHT * scale);
             x += advance * scale;
         }
         batch.setColor(Color.WHITE);

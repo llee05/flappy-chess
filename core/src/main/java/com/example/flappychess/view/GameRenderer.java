@@ -45,6 +45,14 @@ public final class GameRenderer implements Disposable {
     static final float SQUARE_HEIGHT = 78;
     static final float BOARD_WIDTH = SQUARE_WIDTH * 8;
     static final float BOARD_HEIGHT = SQUARE_HEIGHT * 8;
+    /**
+     * Scored-summary text in the right-hand panel: first line top, lowest allowed line top (the last
+     * line ends 4px above the top of the bird portrait, which reaches y 512), usual spacing.
+     */
+    static final float PANEL_SUMMARY_TOP = 700;
+    static final float PANEL_PORTRAIT_TOP = 460 + 8 * 6.5f;
+    static final float PANEL_SUMMARY_LAST = PANEL_PORTRAIT_TOP + 4 + PixelFont.GLYPH_HEIGHT * 2;
+    static final float PANEL_LINE_SPACING = 26;
     private static final Color LIGHT = Color.valueOf("ffe9c3");
     private static final Color LIGHT_EDGE = Color.valueOf("dfc69e");
     private static final Color LIGHT_SHINE = Color.valueOf("fff0cf");
@@ -370,10 +378,11 @@ public final class GameRenderer implements Disposable {
         drawBirdSprite(Side.BLACK, 284, 464, 6.5f, false, 0);
         drawBirdSprite(Side.WHITE, 1324, 460, 6.5f, true, 0);
         if (school != null && school.canScore()) {
-            float y = 694;
-            for (String line : school.scoreSummary().split("\\n")) {
+            String[] lines = school.scoreSummary().split("\\n");
+            float y = PANEL_SUMMARY_TOP, spacing = panelLineSpacing(lines.length);
+            for (String line : lines) {
                 text(line, 1228, y, 2, CREAM);
-                y -= 26;
+                y -= spacing;
             }
         } else drawClockText(game, Side.BLACK, 590);
         drawClockText(game, Side.WHITE, 98);
@@ -388,6 +397,16 @@ public final class GameRenderer implements Disposable {
                 lessonText(school.controls(false), 330, CREAM, 1220, 16);
             }
         }
+    }
+
+    /**
+     * Spacing for the scored summary in the right-hand panel (1212..1436 x 492..714). Short summaries
+     * keep the usual spacing; long ones tighten so the last line stays inside the panel, above the
+     * bird portrait below it.
+     */
+    static float panelLineSpacing(int lines) {
+        if (lines <= 1) return PANEL_LINE_SPACING;
+        return Math.min(PANEL_LINE_SPACING, (PANEL_SUMMARY_TOP - PANEL_SUMMARY_LAST) / (lines - 1));
     }
 
     private float lessonText(String value, float y, Color color) {
