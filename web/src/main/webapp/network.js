@@ -16,6 +16,9 @@
   // A guest whose data channel fails before the match starts dials the room again.
   const CONNECT_RETRIES = 2;
   const CONNECT_RETRY_DELAY = 1000;
+  // Chromium can drop the first message sent on a data channel that has just opened on the
+  // answering side, so a room creator repeats the start until the friend's game answers.
+  const START_REPEAT = 500;
   let startGame, receive, closed, pulse;
   let peer, connection, timer, connectTimeout, started = false, ended = false;
   let searching = false, searchId = '', searchTimer, slotTimer, confirmTimer, activeCandidate = null;
@@ -172,11 +175,20 @@
   function attach(candidate, host, retries = 0) {
     connection = candidate;
     candidate.on('data', handleMatchData);
+    let answered = false;
+    candidate.on('data', () => { answered = true; });
     const startHost = () => {
       if (ended) { candidate.close(); return; }
-      try {
-        candidate.send(JSON.stringify({ type: 'match-start', protocol: PROTOCOL }));
-      } catch {}
+      const start = () => {
+        try {
+          candidate.send(JSON.stringify({ type: 'match-start', protocol: PROTOCOL }));
+        } catch {}
+      };
+      start();
+      const repeat = setInterval(() => {
+        if (answered || ended || connection !== candidate || !candidate.open) clearInterval(repeat);
+        else start();
+      }, START_REPEAT);
       finalizeMatch(candidate, host, false);
     };
     if (host) {

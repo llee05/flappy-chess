@@ -198,7 +198,7 @@ async function connection({ host = false } = {}) {
   const channel = id => Object.assign(new Events(), { peer: id, open: false, metadata: { app: 'flappy-chess', protocol },
     sent: [], closed: false, send(data) { this.sent.push(JSON.parse(data)); },
     close() { this.closed = true; this.open = false; this.emit('close'); } });
-  const dials = [], peers = [], timeouts = [], starts = [], reloads = [];
+  const dials = [], peers = [], timeouts = [], intervals = [], starts = [], reloads = [];
   class Peer extends Events {
     destroyed = false; disconnected = false;
     constructor() { super(); peers.push(this); }
@@ -215,7 +215,9 @@ async function connection({ host = false } = {}) {
     document: { body: { dataset, classList: { add() {} } }, getElementById: element, querySelectorAll: () => [],
       createElement: () => ({}), head: { appendChild: script => script.onload() } },
     setTimeout(callback, delay) { const task = { callback, delay }; timeouts.push(task); return task; },
-    clearTimeout(task) { if (task) task.cleared = true; }, setInterval() {}, clearInterval() {}
+    clearTimeout(task) { if (task) task.cleared = true; },
+    setInterval(callback, delay) { const task = { callback, delay }; intervals.push(task); return task; },
+    clearInterval(task) { if (task) task.cleared = true; }
   });
   const network = window.FlappyNetwork;
   network.install((isHost, quickMatch) => starts.push({ isHost, quickMatch }), protocol);
@@ -226,7 +228,7 @@ async function connection({ host = false } = {}) {
   await Promise.resolve();
   peers[0].emit('open');
   const due = delay => { for (const task of timeouts.splice(0).filter(task => task.delay === delay && !task.cleared)) task.callback(); };
-  return { network, element, dataset, peers, dials, timeouts, starts, reloads, channel, due, FlappyText };
+  return { network, element, dataset, peers, dials, timeouts, intervals, starts, reloads, channel, due, FlappyText };
 }
 
 test('a guest whose data channel fails before the match redials twice, then explains', async () => {
@@ -300,6 +302,32 @@ test('another player cannot displace a friend who is still connecting', async ()
   stranger.emit('open');
   assert.equal(friend.closed, false);
   assert.equal(stranger.sent[0].type, 'busy');
+});
+
+test('a room creator repeats the start until the friend answers, since the first message can be lost', async () => {
+  const { peers, channel, intervals } = await connection({ host: true });
+  const friend = channel('guest');
+  peers[0].emit('connection', friend);
+  friend.open = true;
+  friend.emit('open');
+  const repeat = intervals.find(task => task.delay === 500);
+  repeat.callback();
+  repeat.callback();
+  assert.deepEqual(friend.sent.map(packet => packet.type), ['match-start', 'match-start', 'match-start']);
+  friend.emit('data', JSON.stringify({ version: protocol, type: 'presence', hidden: false }));
+  repeat.callback();
+  assert.equal(repeat.cleared, true, 'Any answer from the friend ends the repeats');
+  assert.equal(friend.sent.length, 3);
+});
+
+test('a friend who has started ignores repeated starts', async () => {
+  const { network, dials, starts } = await connection();
+  const received = [];
+  dials[0].emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  network.bind(data => received.push(data), () => {}, () => {});
+  dials[0].emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  assert.equal(starts.length, 1);
+  assert.deepEqual(received, [], 'Repeated starts never reach the match');
 });
 
 test('an opponent who leaves on purpose is named, and a lost network route is explained', async () => {
