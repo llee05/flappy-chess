@@ -178,11 +178,11 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
   .mobile .pad-buttons button { min-height: 48px; }
 }
 /*
- * Landscape phones: Lobby, clocks and lesson text on the left, the board at
+ * Landscape touch screens: Lobby, clocks and lesson text on the left, the board at
  * full height in the middle and the pads on the right. The board is as large
  * as the height allows while both side columns keep their minimum widths.
  */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
   .mobile #game-shell {
     --hud-min: 112px; --pads-min: 168px;
     display: grid; grid-template-columns: minmax(var(--hud-min), 1fr) auto minmax(var(--pads-min), 1.35fr);
@@ -219,7 +219,7 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
   }
   .mobile #game-shell:has(#mobile-result:not([hidden])) #touch-controls { display: none; }
   #mobile-dialog { padding: 12px; }
-  #mobile-dialog:has(#mobile-result:not([hidden])) {
+  .mobile #mobile-dialog:has(#mobile-result:not([hidden])) {
     width: min(calc(100% - 8px), 480px); padding: 8px;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; align-items: center;
   }
@@ -548,7 +548,7 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
 #mobile-school-rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 #mobile-school-rules p { margin: 4px 0 0; }
 #mobile-dialog-note { white-space: pre-line; }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
   .mobile #mobile-school-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

@@ -375,6 +375,11 @@ export async function layoutProblems(evaluate) {
         const nextInColumn = sameColumn && Math.max(carry.y - flap.bottom, flap.y - carry.bottom) < Math.min(flap.height, carry.height) / 2;
         if (nextInRow || nextInColumn) problems.push('Pick / drop beside Flap in ' + pad.id);
       }
+      if (innerWidth > innerHeight && shown(document.getElementById('touch-first'))) {
+        const stage = box(document.getElementById('board-stage')), pads = box(document.getElementById('touch-controls'));
+        if (Math.abs(stage.width - stage.height) > 1 || stage.right > pads.left + 1)
+          problems.push('landscape flight pads must sit beside the square board area');
+      }
       const regions = ['canvas', 'mobile-hud'];
       if (document.getElementById('mobile-result').hidden || shown(document.getElementById('touch-controls'))) regions.push('touch-controls');
       const visibleRegions = regions.map(id => [id, box(document.getElementById(id))]);
