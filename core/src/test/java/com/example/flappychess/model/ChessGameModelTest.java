@@ -325,6 +325,22 @@ class ChessGameModelTest {
     }
 
     @Test
+    void castlingCannotCrossAnAttackedSquareAndEnPassantCannotExposeTheKing() {
+        ChessGameModel model = new ChessGameModel();
+        model.restorePosition("4kr2/8/8/8/8/8/8/4K2R w K - 0 1");
+        assertFalse(model.tryMove(Square.E1, Square.G1));
+        model.restorePosition("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
+        assertTrue(model.tryMove(Square.E1, Square.G1));
+        assertEquals(Piece.WHITE_ROOK, model.getPiece(Square.F1));
+        model.restorePosition("4r1k1/8/8/3pP3/8/8/8/4K3 w - d6 0 2");
+        assertFalse(model.tryMove(Square.E5, Square.D6));
+        model.restorePosition("6k1/8/8/3pP3/8/8/8/4K3 w - d6 0 2");
+        assertTrue(model.tryMove(Square.E5, Square.D6));
+        assertEquals(Piece.NONE, model.getPiece(Square.D5));
+        assertEquals(Piece.WHITE_PAWN, model.getPiece(Square.D6));
+    }
+
+    @Test
     void repetitionAndFiftyMoveDrawsStillApply() {
         ChessGameModel model = new ChessGameModel();
         for (int repetition = 0; repetition < 2; repetition++) {
