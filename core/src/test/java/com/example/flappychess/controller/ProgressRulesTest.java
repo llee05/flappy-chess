@@ -153,8 +153,10 @@ class ProgressRulesTest {
 
     @Test void legacyBestsStayReadOnlyThroughPracticeFailureAndTheUnscoredMovesLesson() {
         bests.record(DASH, Side.WHITE, 1800);
+        storage.record = "{\"schema\":1,\"achievements\":[\"FIRST_FLIGHT\"]}";
         ProgressRules rules = rules();
         for (FlightSchool.Result result : List.of(
+                new FlightSchool.Result(DELIVERIES, Side.WHITE, false, true, 0, 0, 0, 0, false, -1),
                 new FlightSchool.Result(WEIGHT, Side.WHITE, false, true, 0, 0, 0, 0, false, -1),
                 scored(COURSE, Side.BLACK, 900, false, 1, 0),
                 new FlightSchool.Result(MOVES, Side.BLACK, false, true, 0, 0, 0, 0, false, -1))) {
