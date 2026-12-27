@@ -64,6 +64,32 @@ class FlightSchoolTest {
         assertEquals(stopped, game.getBlack().snapshot());
     }
 
+    @Test void passingThePawnWithoutPickingItUpRestoresFlightGuidanceForEitherPlayer() {
+        FlightSchool school = new FlightSchool(() -> 0L);
+        GameSession game = school.getSession();
+        for (Side side : Side.values()) {
+            boolean white = side == Side.WHITE;
+            Square origin = white ? Square.E2 : Square.D7;
+            Square destination = white ? Square.E3 : Square.D6;
+            Birb bird = white ? game.getWhite() : game.getBlack();
+            int pick = white ? Keys.E : Keys.ENTER;
+            over(bird, origin);
+            school.update(0);
+            assertEquals(white ? WHITE_PICKUP : BLACK_PICKUP, school.getStage());
+            over(bird, destination);
+            school.update(0);
+            assertEquals(white ? WHITE_FLY : BLACK_FLY, school.getStage());
+            assertEquals(origin, school.target());
+            press(school, pick);
+            assertNull(game.getCarrier());
+            over(bird, origin);
+            press(school, pick);
+            over(bird, destination);
+            press(school, pick);
+        }
+        assertTrue(school.isComplete());
+    }
+
     @Test void invalidDropsAndCancellationRemainRecoverable() {
         FlightSchool school = new FlightSchool(() -> 0L);
         GameSession game = school.getSession();
@@ -97,7 +123,8 @@ class FlightSchoolTest {
 
         assertNull(game.getCarrier());
         assertEquals(Piece.WHITE_PAWN, game.getBoardView().getBoard().getPiece(Square.E2));
-        assertEquals(WHITE_PICKUP, school.getStage());
+        assertEquals(WHITE_FLY, school.getStage(), "After a bump away from E2, first guide the bird back");
+        assertEquals(Square.E2, school.target());
 
         for (int i = 0; i < GameSession.CARRY_HIT_STOP_STEPS; i++) school.update(1f / 60);
         over(game.getWhite(), Square.E2);

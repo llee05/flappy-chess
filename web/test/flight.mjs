@@ -197,6 +197,10 @@ export async function checkOnboarding(browser) {
     await steer(true, 450, 'onboarding lesson: steering White to the e-file');
     await flyWhite(600, 700, 'onboarding lesson: flying to E2');
     await stage('WHITE_PICKUP');
+    // Let White fall past the pawn. A new player still needs the flight instruction until back over E2.
+    await stage('WHITE_FLY');
+    await flyWhite(600, 700, 'onboarding lesson: returning to E2');
+    await stage('WHITE_PICKUP');
     await press('KeyE', 'e', 69);
     await stage('WHITE_DELIVER');
     await flyWhite(400, 600, 'onboarding lesson: flying to E3 or E4');
@@ -239,6 +243,7 @@ export async function checkOnboarding(browser) {
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-start')).display"), 'none');
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-moves')).display !== 'none'"), true);
     await screenshot('onboarding-lobby-returning');
+    await desktop.close();
   }
 
   const phone = await browser.page();
@@ -297,4 +302,5 @@ export async function checkOnboarding(browser) {
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('challenge-panel')?.hidden === false && document.activeElement?.id === 'host'"),
     'opening the friend room panel');
   await screenshot('onboarding-friend-390x844');
+  await phone.close();
 }

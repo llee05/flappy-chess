@@ -10,8 +10,9 @@
   // The progress record belongs to the Java ProgressStore; the lobby only reads it.
   const graduated = () => {
     try {
-      const achievements = JSON.parse(localStorage.getItem('flappy-chess-progress'))?.achievements;
-      return Array.isArray(achievements) && achievements.includes('FIRST_FLIGHT');
+      const record = JSON.parse(localStorage.getItem('flappy-chess-progress'));
+      return Number.isInteger(record?.schema) && record.schema >= 1
+        && Array.isArray(record.achievements) && record.achievements.includes('FIRST_FLIGHT');
     } catch { return false; }
   };
   const firstVisit = () => !graduated();
