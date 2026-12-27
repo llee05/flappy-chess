@@ -63,6 +63,47 @@ class ProgressStoreTest {
         assertNull(BirdSkin.parse("RAINBOW"));
     }
 
+    @Test void reloadingEachIndividualAchievementEquipsOnlyItsMatchingSkin() {
+        Map<Achievement, BirdSkin> rewards = Map.of(
+                Achievement.FIRST_FLIGHT, BirdSkin.SCARF, Achievement.FIRST_MEDAL, BirdSkin.GOGGLES,
+                Achievement.BOTH_GRAVITIES, BirdSkin.FEATHER, Achievement.COURSE_GRADUATE, BirdSkin.CAP,
+                Achievement.CLEAN_COURSE, BirdSkin.LAUREL, Achievement.GOLD_SET, BirdSkin.CROWN,
+                Achievement.ONLINE_MATCH, BirdSkin.BOWTIE);
+        rewards.forEach((earned, reward) -> {
+            Storage disk = new Storage(null);
+            assertTrue(new ProgressStore(disk, bests).unlock(earned));
+            ProgressStore reopened = new ProgressStore(disk, bests);
+            for (BirdSkin choice : BirdSkin.values()) {
+                assertEquals(choice == reward ? reward : BirdSkin.CLASSIC, reopened.resolveSkin(choice.name()));
+            }
+            assertEquals(1, disk.saves.size());
+        });
+    }
+
+    @Test void allTenMedalAndBestSlotsSurviveAnUnrelatedUnlockAndReload() {
+        Storage disk = new Storage(null);
+        ProgressStore store = new ProgressStore(disk, bests);
+        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
+            bests.record(drill, Side.WHITE, FlightTargets.silverMillis(drill) + 1);
+            bests.record(drill, Side.BLACK, FlightTargets.silverMillis(drill));
+            assertEquals(Medal.BRONZE, store.medal(drill, Side.WHITE));
+            assertEquals(Medal.SILVER, store.medal(drill, Side.BLACK));
+        }
+        assertTrue(disk.saves.isEmpty());
+        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
+            store.recordMedal(drill, Side.WHITE, Medal.GOLD);
+            store.recordMedal(drill, Side.BLACK, Medal.BRONZE);
+        }
+        store.unlock(Achievement.ONLINE_MATCH);
+        ProgressStore reopened = new ProgressStore(disk, bests);
+        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
+            assertEquals(Medal.GOLD, reopened.medal(drill, Side.WHITE));
+            assertEquals(Medal.SILVER, reopened.medal(drill, Side.BLACK));
+            assertEquals(FlightTargets.silverMillis(drill) + 1, bests.get(drill, Side.WHITE));
+            assertEquals(FlightTargets.silverMillis(drill), bests.get(drill, Side.BLACK));
+        }
+    }
+
     @Test void targetsCoverEveryScoredDrillAndGoldNeedsACleanFastRun() {
         for (FlightSchool.Drill drill : FlightSchool.Drill.values()) {
             assertEquals(Set.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE).contains(drill), FlightTargets.hasMedals(drill), drill.name());

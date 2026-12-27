@@ -80,6 +80,15 @@ test('records without FIRST_FLIGHT, corrupt records and blocked storage still re
   assert.equal(lobby({ brokenStorage: true }).byId('onboarding').dataset.visitor, 'new');
 });
 
+test('the welcome and progress panels agree on graduation for legacy, invalid and future records', () => {
+  for (const schema of [undefined, null, 0, -1, 1.5, '1', 1, 2]) {
+    const progress = JSON.stringify({ schema, achievements: ['FIRST_FLIGHT'] });
+    const page = lobby({ progress });
+    assert.equal(page.byId('onboarding').dataset.visitor, [1, 2].includes(schema) ? 'returning' : 'new', progress);
+    assert.deepEqual(page.writes, []);
+  }
+});
+
 test('control help follows touch and keyboard input', () => {
   const page = lobby({ coarse: true });
   const help = page.byId('onboarding-controls');

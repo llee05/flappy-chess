@@ -61,7 +61,9 @@ public final class ProgressRules implements FlightSchool.Listener {
                 if (result.clean()) unlock(Achievement.CLEAN_COURSE, fresh);
             }
         }
-        recordEarned(fresh);
+        if (result.completed() && (scoredDrill || result.drill() == FlightSchool.Drill.DELIVERIES)) {
+            recordEarned(fresh);
+        }
         fresh.removeAll(before);
         unlocked.addAll(fresh);
         noteDrill = result.drill();
