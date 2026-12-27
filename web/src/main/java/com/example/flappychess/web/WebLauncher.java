@@ -3,6 +3,7 @@ package com.example.flappychess.web;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
+import com.badlogic.gdx.Preferences;
 import com.example.flappychess.FlappyChessGame;
 import com.example.flappychess.model.MatchSettings;
 import com.example.flappychess.model.SoloSettings;
@@ -38,7 +39,6 @@ public final class WebLauncher {
     }
 
     public static void main(String[] args) {
-        BrowserPreferences.prepare();
         ProgressStorage.install(new BrowserProgressStorage());
         WebProgress.publishCatalog();
         Window.current().getDocument().getElementById("play").addEventListener("click", event -> start(false));
@@ -258,7 +258,15 @@ public final class WebLauncher {
         config.storagePrefix = "flappy-chess";
         // The backend's default provider retains a room hash, breaking script/asset URLs.
         config.baseUrlProvider = WebLauncher::assetBaseUrl;
-        new WebApplication(game, config);
+        new WebApplication(game, config) {
+            private Preferences settings;
+
+            @Override public Preferences getPreferences(String name) {
+                if (!BrowserPreferences.NAME.equals(name)) return super.getPreferences(name);
+                if (settings == null) settings = BrowserPreferences.open();
+                return settings;
+            }
+        };
     }
 
     static void catchGameKeys() {

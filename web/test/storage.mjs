@@ -87,5 +87,32 @@ export async function checkStorage(browser) {
   await press('Escape', 'Escape', 27);
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'returning to the lobby');
   await evaluate("localStorage.clear(); sessionStorage.clear()");
+  await checkUnwritableNeighbors(page, browser.url);
   console.log('Storage checks passed: denied, missing, throwing and corrupted storage keep the lobby, matches and Flight School playable.');
+}
+
+/** Successful reads and removes with failed writes must never cost an existing record. */
+async function checkUnwritableNeighbors(page, url) {
+  const { send, evaluate, until, press } = page;
+  const best = BEST('WEIGHT', 'BLACK');
+  const future = '{"schema":2,"medals":{"DASH.BLACK":"GOLD"},"extra":[7]}';
+  await evaluate(`localStorage.setItem(${JSON.stringify(best)}, '9000');
+    localStorage.setItem('flappy-chess-progress', ${JSON.stringify(future)})`);
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };"
+  });
+  try {
+    await send('Page.navigate', { url });
+    await until(() => evaluate("document.getElementById('play')?.disabled === false"), 'opening the quota-limited lobby');
+    assert.equal(await evaluate("document.querySelector('#progress-medals-body [data-drill=WEIGHT] [data-side=BLACK]').dataset.medal"), 'SILVER');
+    await evaluate("document.getElementById('play').click()");
+    await until(() => evaluate("!!document.querySelector('#history-summary')?.dataset.fen"), 'starting with read-only saves');
+    const sound = await evaluate("document.body.dataset.sound");
+    await press('KeyM', 'm', 77);
+    await until(() => evaluate(`document.body.dataset.sound !== '${sound}'`), 'changing sound while writes fail');
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(best)})`), '9000', 'A failed flush preserves the neighboring best');
+    assert.equal(await evaluate("localStorage.getItem('flappy-chess-progress')"), future);
+  } finally {
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
 }
