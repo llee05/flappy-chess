@@ -72,5 +72,6 @@ export async function checkSolo(browser) {
   await press('Escape', 'Escape', 27);
   await until(() => evaluate("document.getElementById('solo')?.disabled === false && !document.body?.dataset.game"), 'leaving solo');
   assert.equal(await evaluate('window.FlappySettings.solo().side'), 'WHITE', 'Solo lobby preferences persist');
+  await page.close();
   console.log('Solo browser checks passed: level picker, independent difficulties, physical AI delivery, lobby setup, controls, and exit.');
 }

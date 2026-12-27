@@ -114,6 +114,7 @@ export async function checkHistory(browser) {
 
   // A solo round that ends on time shares its result in the first person, with the computer named.
   // A fresh page keeps the paused virtual clock above from delaying the new lobby.
+  await page.close();
   const solo = await browser.page();
   await solo.send('Page.navigate', { url: browser.url });
   await solo.until(() => solo.evaluate("document.getElementById('solo')?.disabled === false"), 'loading the lobby for solo');
@@ -126,6 +127,7 @@ export async function checkHistory(browser) {
   await checkResultSharing(solo, { mode: 'SOLO', outcome: 'Black wins', reason: 'White ran out of time', moves: 0,
     score: 'YOU 0-1 AI', shareScore: 'me 0-1 computer' });
   await solo.screenshot('solo-result-shared');
+  await solo.close();
   console.log('Browser history checks passed: capture, timeout, color-swap rematch, and local and solo result sharing.');
 }
 

@@ -100,6 +100,7 @@ export async function checkProgress(browser) {
   await ready();
   assert.match(await medal('DASH', 'BLACK'), /^(BRONZE|SILVER|GOLD)$/);
   assert.equal(await evaluate("document.querySelector('.skin-choice[data-skin=FEATHER] input').disabled"), false);
+  await page.close();
   console.log('Progress browser checks passed: saved medals, old bests, skin picker, skin drawing and a recorded medal.');
 }
 
