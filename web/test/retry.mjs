@@ -95,11 +95,16 @@ export async function checkConnectionRetry(browser) {
     if (!creatorSees) await guest.screenshot('online-retry-friend');
 
     await started(host, guest, label);
-    for (const [page, role] of [[host, 'creator'], [guest, 'guest']]) {
+    for (const [page, role] of [[host, 'Creator'], [guest, 'Guest']]) {
       const touch = page === guest || !creatorSees;
       await page.until(async () => {
         const guidance = await shown(page, 'network-status');
-        return touch ? guidance === 'You are the room ' + role : guidance.includes('A/D or arrows');
+        if (!touch) return guidance.includes('A/D or arrows');
+        if (guidance !== role) return false;
+        return page.evaluate(`(() => {
+          const status = document.getElementById('network-status');
+          return status.scrollWidth <= status.clientWidth;
+        })()`);
       }, label + ': ' + role + ' sees guidance for their controls');
     }
     for (const page of [host, guest]) {

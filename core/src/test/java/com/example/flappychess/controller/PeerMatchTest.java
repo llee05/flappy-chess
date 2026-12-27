@@ -1982,8 +1982,8 @@ class PeerMatchTest {
     @Test void touchPeersSeeTheirRolesAndVotesOnEitherColor() {
         Pair pair = new Pair(Duration.ofSeconds(1), null);
         for (int round = 1; round <= 2; round++) {
-            assertEquals("You are the room creator", pair.host.status(true));
-            assertEquals("You are the room guest", pair.guest.status(true));
+            assertEquals("Creator", pair.host.status(true));
+            assertEquals("Guest", pair.guest.status(true));
             assertTrue(pair.host.status().contains("A/D"));
             assertTrue(pair.guest.status().contains("E/Enter"));
             assertEquals(round == 1 ? Side.WHITE : Side.BLACK, pair.host.getOwnSide());

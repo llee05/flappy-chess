@@ -951,7 +951,7 @@ public final class PeerMatch extends InputAdapter {
                 + " " + Postgame.text().get("rematch.ownWaiting");
         if (remoteRematch && touch) return Postgame.of(session, rematch()).choiceLabel(false);
         if (remoteRematch) return Postgame.text().get(remoteSwap ? "rematch.remote.SWAP" : "rematch.remote.AGAIN");
-        String base = touch ? text.get(host ? "bar.role.host" : "bar.role.guest")
+        String base = touch ? text.get(host ? "status.host.touch" : "status.guest.touch")
                 : text.format(host ? "status.host" : "status.guest", "side", GameSession.sideName(getOwnSide()));
         if (!session.isGameOver() && getConnectionQuality() == ConnectionQuality.POOR) {
             if (touch) return text.format("status.slow.touch", "latency", effectiveLatencyMillis());
