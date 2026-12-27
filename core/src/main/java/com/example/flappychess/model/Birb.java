@@ -26,7 +26,7 @@ public class Birb {
     private static final double MAX_FALL_SPEED = 4.2;
     private static final double HORIZONTAL_ACCELERATION = 0.36;
     private static final double HORIZONTAL_TURN_ACCELERATION = 0.54;
-    private static final double HORIZONTAL_FRICTION = 0.946;
+    private static final double HORIZONTAL_FRICTION = 0.95;
     private static final double MIN_HORIZONTAL_SPEED = 0.01;
 
     private double x;

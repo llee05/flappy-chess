@@ -419,16 +419,24 @@ class GameSessionTest {
         }
     }
 
-    @Test void earlyAndNearCenterReleasesBothReachTheKnightOnG1() {
-        for (int hold : new int[] {42, 56}) {
-            GameSession game = new GameSession(MatchSettings.UNTIMED);
-            for (int i = 0; i < 60; i++) game.update(1f / 60);
-            game.keyDown(Keys.D);
-            for (int i = 0; i < hold; i++) game.update(1f / 60);
-            game.keyUp(Keys.D);
-            for (int i = 0; i < 180; i++) game.update(1f / 60);
-            press(game, Keys.E);
-            assertEquals(Square.G1, game.getBoardView().getHiddenPieceSquare(), "Hold steps " + hold);
+    @Test void earlyCoastingAndNearCenterCountersteeringReachTheKnightOnG1() {
+        for (int release : new int[] {42, 60}) {
+            for (int offset = -6; offset <= 6; offset++) {
+                GameSession game = new GameSession(MatchSettings.UNTIMED);
+                for (int i = 0; i < 60; i++) game.update(1f / 60);
+                game.keyDown(Keys.D);
+                for (int i = 0; i < release + offset; i++) game.update(1f / 60);
+                game.keyUp(Keys.D);
+                if (release == 60) {
+                    game.keyDown(Keys.A);
+                    for (int i = 0; i < 5; i++) game.update(1f / 60);
+                    game.keyUp(Keys.A);
+                }
+                for (int i = 0; i < 180; i++) game.update(1f / 60);
+                press(game, Keys.E);
+                assertEquals(Square.G1, game.getBoardView().getHiddenPieceSquare(),
+                        "Hold steps " + (release + offset));
+            }
         }
     }
 
