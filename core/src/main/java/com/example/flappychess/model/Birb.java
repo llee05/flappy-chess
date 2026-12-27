@@ -26,7 +26,7 @@ public class Birb {
     private static final double MAX_FALL_SPEED = 4.2;
     private static final double HORIZONTAL_ACCELERATION = 0.36;
     private static final double HORIZONTAL_TURN_ACCELERATION = 0.54;
-    private static final double HORIZONTAL_FRICTION = 0.95;
+    private static final double HORIZONTAL_FRICTION = 0.946;
     private static final double MIN_HORIZONTAL_SPEED = 0.01;
 
     private double x;
@@ -118,14 +118,21 @@ public class Birb {
             return;
         }
         int effectiveInput = stunSteps > 0 ? 0 : horizontalInput;
+        double cruiseSpeed = HORIZONTAL_MOVE_SPEED * weight.travel;
         if (effectiveInput != 0) {
-            double targetVelocity = effectiveInput * HORIZONTAL_MOVE_SPEED * weight.travel;
+            double targetVelocity = effectiveInput * cruiseSpeed;
             double acceleration = Math.signum(velocityX) == -effectiveInput
                     ? HORIZONTAL_TURN_ACCELERATION
                     : HORIZONTAL_ACCELERATION;
 
             velocityX = moveToward(velocityX, targetVelocity, acceleration * weight.travel);
         } else {
+            // Shed excess burst speed at least as quickly as holding forward.
+            // During stun the impact supplies the recoil.
+            if (stunSteps == 0 && Math.abs(velocityX) > cruiseSpeed) {
+                velocityX = moveToward(velocityX, Math.copySign(cruiseSpeed, velocityX),
+                        HORIZONTAL_ACCELERATION * weight.travel);
+            }
             velocityX *= HORIZONTAL_FRICTION;
         }
 

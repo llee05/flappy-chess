@@ -418,4 +418,35 @@ class GameSessionTest {
             assertEquals(fixture.result(), game.getResult(), fixture.fen());
         }
     }
+
+    @Test void earlyAndNearCenterReleasesBothReachTheKnightOnG1() {
+        for (int hold : new int[] {42, 56}) {
+            GameSession game = new GameSession(MatchSettings.UNTIMED);
+            for (int i = 0; i < 60; i++) game.update(1f / 60);
+            game.keyDown(Keys.D);
+            for (int i = 0; i < hold; i++) game.update(1f / 60);
+            game.keyUp(Keys.D);
+            for (int i = 0; i < 180; i++) game.update(1f / 60);
+            press(game, Keys.E);
+            assertEquals(Square.G1, game.getBoardView().getHiddenPieceSquare(), "Hold steps " + hold);
+        }
+    }
+
+    @Test void invalidOffFileDropRetainsPawnUntilAFreshLegalDrop() {
+        GameSession game = new GameSession(MatchSettings.UNTIMED);
+        press(game, Keys.E);
+        var white = game.getWhite();
+        // The center at x=400 belongs to the e-file. Immediately to its left is d3.
+        white.reconcile(white.snapshot().at(374.99, 525), 1);
+        game.keyDown(Keys.E);
+        assertEquals(Side.WHITE, game.getCarrier());
+        assertEquals(Square.E2, game.getBoardView().getHiddenPieceSquare());
+        white.reconcile(white.snapshot().at(375, 525), 1);
+        game.keyDown(Keys.E);
+        assertTrue(game.getHistory().isEmpty());
+        game.keyUp(Keys.E);
+        press(game, Keys.E);
+        assertEquals("e2e3", game.getHistory().get(0).coordinate());
+        assertNull(game.getCarrier());
+    }
 }
