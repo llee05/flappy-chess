@@ -98,6 +98,8 @@ class FlightTargetsCalibrationTest {
             assertEquals(0, school.getMissedDrops());
             assertEquals(0, school.getAvoidableBumps());
             long fastest = school.getElapsedMillis();
+            System.out.printf("medal %s %s clean=%dms gold=%dms silver=%dms%n",
+                    drill, side, fastest, FlightTargets.goldMillis(drill), FlightTargets.silverMillis(drill));
             assertEquals(Medal.GOLD, FlightTargets.medalFor(drill, fastest, true), drill + " " + side);
             assertTrue(FlightTargets.goldMillis(drill) >= 2 * fastest,
                     drill + " " + side + ": gold " + FlightTargets.goldMillis(drill) + " ms vs fastest " + fastest + " ms");
