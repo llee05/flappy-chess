@@ -390,10 +390,12 @@ export async function layoutProblems(evaluate) {
       for (const [name, rect] of visibleRegions) {
         if (rect.width <= 0 || rect.height <= 0 || rect.x < -0.5 || rect.y < -0.5 || rect.right > innerWidth + 0.5 || rect.bottom > innerHeight + 0.5) problems.push(name + ' outside the viewport');
       }
-      const dialog = document.getElementById('mobile-dialog');
-      if (shown(dialog)) {
-        const d = box(dialog), stage = box(document.getElementById('board-stage'));
-        if (d.x < stage.x - 1 || d.right > stage.right + 1 || d.y < stage.y - 1 || d.bottom > stage.bottom + 1) problems.push('dialog outside the board');
+      const stage = box(document.getElementById('board-stage'));
+      for (const id of ['mobile-dialog', 'network-interruption']) {
+        const element = document.getElementById(id);
+        if (!shown(element)) continue;
+        const d = box(element);
+        if (d.x < stage.x - 1 || d.right > stage.right + 1 || d.y < stage.y - 1 || d.bottom > stage.bottom + 1) problems.push(id + ' outside the board');
       }
       const texts = [...document.querySelectorAll('#game-shell *, #network-bar *')].filter(element => shown(element)
         && [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()));
@@ -456,9 +458,13 @@ function resultProblems(evaluate) {
     // Promotion ownership and waiting notice while pads are disabled.
     const history = byId('history-summary').dataset;
     history.ended = 'false';
-    const state = { turn: 'WHITE', white: '0:42', black: '1:00', promotion: true };
+    const state = { turn: 'WHITE', white: '0:42', black: '1:00' };
+    FlappyMobile.present({ ...state, ownSide: 'WHITE' });
+    FlappyNetwork.interruption(text('network', 'notice.unstable.away', { seconds: 12, limit: 20 }));
+    check('opponent away and not replying');
+    FlappyNetwork.interruption('');
     for (const ownSide of ['WHITE', 'BLACK']) {
-      FlappyMobile.present({ ...state, ownSide });
+      FlappyMobile.present({ ...state, ownSide, promotion: true });
       check('promotion on ' + ownSide);
     }
     history.ended = 'true';

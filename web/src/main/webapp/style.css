@@ -165,7 +165,8 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
 }
 .mobile #player-role, .mobile #network-status, .mobile #network-health { font-size: 12px; }
 .mobile #leave-room { min-width: 44px; min-height: 44px; padding: 4px 10px; font-size: 12px; }
-.mobile #network-interruption { top: 6px; padding: 8px; font-size: 12px; line-height: 1.4; }
+/* The shell already accounts for the safe area on each side of the board. */
+.mobile #network-interruption { inset: 6px 8px auto; padding: 8px; font-size: 12px; line-height: 1.4; }
 .mobile #solo-fallback-note { top: 6px; right: 6px; font-size: 12px; padding: 2px 5px; }
 .mobile .local-action:disabled { cursor: default; }
 @media (max-width: 360px) {
