@@ -1275,6 +1275,7 @@ class PeerMatchTest {
             double[] maxSingleCorrection = {0};
             double maxGuestX = 0;
             long maxGuestClockAhead = 0;
+            long maxClockGap = 0;
             boolean commanded = false;
             boolean initialFlightChecked = false;
             int timer = 0;
@@ -1304,6 +1305,7 @@ class PeerMatchTest {
                         long clockLead = guest.getSession().snapshot().whiteMillis()
                                 - host.getSession().snapshot().whiteMillis();
                         maxGuestClockAhead = Math.max(maxGuestClockAhead, clockLead);
+                        maxClockGap = Math.max(maxClockGap, Math.abs(clockLead));
                     }
                 } else {
                     host.pulse();
@@ -1314,6 +1316,10 @@ class PeerMatchTest {
             assertFalse(guest.isDisconnected());
             assertTrue(initialFlightChecked);
             assertEquals(0L, maxGuestClockAhead, "delay=" + delayMillis + "ms");
+            System.out.printf(java.util.Locale.ROOT,
+                    "peer delay=%dms rtt=%dms maxClockGap=%dms maxReceiveCorrection=%.2fpx finalXGap=%.2fpx%n",
+                    delayMillis, guest.getRttMillis(), maxClockGap, maxSingleCorrection[0],
+                    Math.abs(host.getSession().getBlack().getX() - guest.getSession().getBlack().getX()));
             assertTrue(maxSingleCorrection[0] <= 12.0 + 1e-6,
                     "delay=" + delayMillis + "ms maxSingleCorrection=" + maxSingleCorrection[0]);
             assertTrue(maxGuestX <= 585.0 + 12.0,
@@ -1389,6 +1395,7 @@ class PeerMatchTest {
         guest.open();
         double[] maxSingleCorrection = {0};
         long previousWhiteMillis = Long.MAX_VALUE;
+        long maxClockGap = 0;
         int timer = 0;
         for (int n = 0; n < 420; n++) {
             now.addAndGet(16_666_667L);
@@ -1406,6 +1413,8 @@ class PeerMatchTest {
                 host.update(1f / 60);
                 guest.update(1f / 60);
                 long currentWhiteMillis = guest.getSession().snapshot().whiteMillis();
+                maxClockGap = Math.max(maxClockGap, Math.abs(currentWhiteMillis
+                        - host.getSession().getClock().getRemainingMillis(Side.WHITE)));
                 assertTrue(currentWhiteMillis <= previousWhiteMillis,
                         "Guest active clock backtracked from " + previousWhiteMillis + " to " + currentWhiteMillis);
                 previousWhiteMillis = currentWhiteMillis;
@@ -1418,6 +1427,10 @@ class PeerMatchTest {
         assertFalse(guest.isDisconnected());
         assertTrue(maxSingleCorrection[0] <= 12.0 + 1e-6, "maxSingleCorrection=" + maxSingleCorrection[0]);
         assertEquals(host.getSession().getBlack().getX(), guest.getSession().getBlack().getX(), 1.0);
+        System.out.printf(java.util.Locale.ROOT,
+                "peer jitter maxClockGap=%dms maxReceiveCorrection=%.2fpx finalXGap=%.2fpx%n",
+                maxClockGap, maxSingleCorrection[0],
+                Math.abs(host.getSession().getBlack().getX() - guest.getSession().getBlack().getX()));
     }
 
     @Test void delayedGuestBoundaryDeliveryAndPromotionClockStayAuthoritative() {
