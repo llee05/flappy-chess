@@ -66,6 +66,26 @@ class FlightDrillsTest {
     }
 
     @ParameterizedTest @EnumSource(Side.class)
+    void aPlayerCanFlyAllSixChessMovesAndRetryTheWholeLesson(Side side) {
+        FlightSchool school = school(MOVES, side);
+        Square[] destinations = side == Side.WHITE
+                ? new Square[] {Square.E3, Square.F4, Square.E4, Square.D3, Square.D4, Square.D3}
+                : new Square[] {Square.E6, Square.F5, Square.E5, Square.D6, Square.D5, Square.D6};
+        for (int piece = 0; piece < destinations.length; piece++) {
+            assertEquals(piece, school.getPieceLeg());
+            fly(school, school.target());
+            press(school, Keys.E);
+            assertEquals(side, school.getSession().getCarrier());
+            deliver(school, destinations[piece]);
+        }
+        assertTrue(school.offersMatchSteps());
+        press(school, Keys.R);
+        assertEquals(MOVE_PAWN, school.getStage());
+        assertEquals(side, school.getSide());
+        assertFalse(school.isScored());
+    }
+
+    @ParameterizedTest @EnumSource(Side.class)
     void dashRequiresTimingAtTheMarkedSquareAndRetriesImmediately(Side side) {
         FlightSchool school = school(FlightSchool.Drill.DASH, side);
         school.keyDown(Keys.D);
