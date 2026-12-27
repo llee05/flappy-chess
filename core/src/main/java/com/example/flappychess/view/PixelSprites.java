@@ -81,6 +81,15 @@ public final class PixelSprites implements Disposable {
         }
     }
 
+    /** Resting or reduced-motion birds fold their wings. Stun keeps its own silhouette. */
+    static int flightFrame(float time, boolean ended, boolean stunned, boolean still) {
+        if (ended) return 1;
+        if (stunned) return 2;
+        if (still) return 1;
+        int beat = (int) (time * 7) % 4;
+        return beat == 3 ? 1 : beat;
+    }
+
     private static Color[] colors(String... hex) {
         Color[] result = new Color[hex.length];
         for (int i = 0; i < hex.length; i++) result[i] = Color.valueOf(hex[i]);

@@ -2,6 +2,8 @@ package com.example.flappychess.view;
 
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.math.Vector2;
+import com.github.bhlangonijr.chesslib.Side;
+import com.github.bhlangonijr.chesslib.Square;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +16,39 @@ class GameRendererInputTest {
         assertEquals(Keys.N, GameRenderer.promotionKeyAt(new Vector2(968, 337)));
         assertEquals(Keys.UNKNOWN, GameRenderer.promotionKeyAt(new Vector2(800, 430)));
         assertEquals(Keys.UNKNOWN, GameRenderer.promotionKeyAt(new Vector2(800, 270)));
+    }
+
+    @Test void promotionCardEdgesAreClickableAndTheGuttersAreEmpty() {
+        int[] keys = {Keys.Q, Keys.R, Keys.B, Keys.N};
+        for (int i = 0; i < keys.length; i++) {
+            int left = 584 + 112 * i;
+            assertEquals(keys[i], GameRenderer.promotionKeyAt(new Vector2(left, 278)));
+            assertEquals(keys[i], GameRenderer.promotionKeyAt(new Vector2(left + 96, 396)));
+            assertEquals(Keys.UNKNOWN, GameRenderer.promotionKeyAt(new Vector2(left + 104, 337)));
+        }
+    }
+
+    @Test void cargoFoldsInsideBothGravityEdgesAndHangsInFlight() {
+        Vector2 center = new Vector2();
+        for (Side side : Side.values()) {
+            boolean white = side == Side.WHITE;
+            for (int birdX : new int[] {470, 848, 1138}) {
+                float wallY = white ? 108 : 692;
+                for (float lift : new float[] {0, white ? -18 : 18}) {
+                    for (int clearance = 0; clearance <= 584; clearance += 2) {
+                        float y = wallY + (white ? clearance : -clearance);
+                        GameRenderer.placeCargo(center, birdX, y, side, Square.E2, lift);
+                        // The complete 25×25 cargo cell is 44.5×39 logical pixels at its drawn scale.
+                        assertTrue(center.x - 22.25f >= 448 && center.x + 22.25f <= 1160);
+                        assertTrue(center.y - 19.5f >= 88 && center.y + 19.5f <= 712);
+                        assertEquals(0, center.x % 2);
+                        assertEquals(0, center.y % 2);
+                        if (clearance == 0) assertTrue(white ? center.y >= y + 40 : center.y <= y - 40);
+                        if (clearance >= 100) assertTrue(white ? center.y <= y - 40 : center.y >= y + 40);
+                    }
+                }
+            }
+        }
     }
 
     @Test void scoredSummaryLinesStayInsideTheSidePanelAboveTheBirdPortrait() {
