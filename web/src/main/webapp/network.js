@@ -174,11 +174,14 @@
   }
   function attach(candidate, host, retries = 0) {
     connection = candidate;
-    candidate.on('data', handleMatchData);
     let answered = false;
-    candidate.on('data', () => { answered = true; });
+    candidate.on('data', data => {
+      if (connection !== candidate) return;
+      answered = true;
+      handleMatchData(data);
+    });
     const startHost = () => {
-      if (ended) { candidate.close(); return; }
+      if (ended || connection !== candidate) { candidate.close(); return; }
       const start = () => {
         try {
           candidate.send(JSON.stringify({ type: 'match-start', protocol: PROTOCOL }));
@@ -204,10 +207,10 @@
         return;
       }
       if (connection !== candidate) return;
+      connection = null;
       if (host) {
         // The friend's dial failed before opening. Keep the room for their retry,
         // and say so on the room card, which covers the lobby status line.
-        connection = null;
         clearTimeout(connectTimeout);
         roomState('waiting');
         roomStatus(window.FlappyText.get('network', 'status.friend-retry'));
