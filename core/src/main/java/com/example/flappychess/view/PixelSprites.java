@@ -37,6 +37,7 @@ public final class PixelSprites implements Disposable {
     private static final int FRAMES = 3, CELL = 18;
     private final Texture pieceAtlas;
     private final Texture birdAtlas;
+    final TextureRegion solidPixel;
     private final TextureRegion[][] pieces = new TextureRegion[2][6];
     private final TextureRegion[][][] birds = new TextureRegion[BirdSkin.values().length][2][FRAMES];
 
@@ -63,7 +64,10 @@ public final class PixelSprites implements Disposable {
                 }
             }
         }
+        // Reserve one texel outside the sprite cells for pixel-aligned details in the same batch.
+        pixels.drawPixel(63, 511, Color.rgba8888(Color.WHITE));
         birdAtlas = new Texture(pixels);
+        solidPixel = new TextureRegion(birdAtlas, 63, 511, 1, 1);
         pixels.dispose();
         birdAtlas.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         for (int side = 0; side < 2; side++) {

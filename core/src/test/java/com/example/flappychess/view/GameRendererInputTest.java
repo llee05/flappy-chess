@@ -41,6 +41,7 @@ class GameRendererInputTest {
                         // The complete 25×25 cargo cell is 44.5×39 logical pixels at its drawn scale.
                         assertTrue(center.x - 22.25f >= 448 && center.x + 22.25f <= 1160);
                         assertTrue(center.y - 19.5f >= 88 && center.y + 19.5f <= 712);
+                        assertTrue(center.dst(birdX, y) >= 28, "Keep the cargo clear of the grounded or cornered bird");
                         assertEquals(0, center.x % 2);
                         assertEquals(0, center.y % 2);
                         if (clearance == 0) assertTrue(white ? center.y >= y + 40 : center.y <= y - 40);

@@ -489,13 +489,7 @@ public final class GameRenderer implements Disposable {
                 diamond(x, markerY, 6, INK);
                 diamond(x, markerY, 2, accent(side));
             }
-            if (side == game.getCarrier()) {
-                float pieceX = cargoCenter.x, pieceY = cargoCenter.y;
-                // Follow the same attachment point as the piece, including the pickup animation.
-                rect(x - 2, Math.min(y, pieceY), 4, Math.abs(y - pieceY), INK);
-                rect(Math.min(x, pieceX), pieceY - 2, Math.abs(x - pieceX), 4, INK);
-                rect(Math.min(x, pieceX), pieceY, Math.abs(x - pieceX), 2, accent(side));
-            }
+
         }
     }
 
@@ -506,10 +500,22 @@ public final class GameRenderer implements Disposable {
         if (bird.isStunned() && !reducedMotion && bird.getStunSteps() > GameSession.BUMP_STUN_STEPS / 2) {
             x += (bird.getStunSteps() % 2 == 0 ? 2 : -2);
         }
+        if (side == game.getCarrier()) {
+            // Put the sling in front of stationary pieces so a king or queen cannot hide it.
+            spriteRect(x - 2, Math.min(y, cargoCenter.y), 4, Math.abs(y - cargoCenter.y), INK);
+            spriteRect(Math.min(x, cargoCenter.x), cargoCenter.y - 2, Math.abs(x - cargoCenter.x), 4, INK);
+            spriteRect(x, Math.min(y, cargoCenter.y), 2, Math.abs(y - cargoCenter.y), accent(side));
+            spriteRect(Math.min(x, cargoCenter.x), cargoCenter.y, Math.abs(x - cargoCenter.x), 2, accent(side));
+        }
         drawBirdSprite(side, x, y, 4, bird.getVelocityX() < -0.1, birdFrame);
         if (side == game.getCarrier()) {
             Square carried = game.getBoardView().getHiddenPieceSquare();
             if (carried != Square.NONE) {
+                // A small two-tone mount separates the carried silhouette from occupied squares.
+                spriteRect(cargoCenter.x - 20, cargoCenter.y - 16, 40, 32, INK);
+                spriteRect(cargoCenter.x - 18, cargoCenter.y - 18, 36, 36, INK);
+                spriteRect(cargoCenter.x - 18, cargoCenter.y - 14, 36, 28, DARK);
+                spriteRect(cargoCenter.x - 16, cargoCenter.y - 16, 32, 32, DARK);
                 drawPiece(game.getBoardView().getBoard().getPiece(carried), cargoCenter.x, cargoCenter.y,
                         2, BOARD_SCALE_X, BOARD_SCALE_Y);
             }
@@ -530,7 +536,7 @@ public final class GameRenderer implements Disposable {
                 float height = Math.min(48, BOARD_Y + BOARD_HEIGHT - bottom - 2);
                 if (width > 16 && height > 16) {
                     corners(left, bottom, width, height, 10, 4,
-                            bird.getStunSteps() % 2 == 0 ? GOLD_BRIGHT : DANGER);
+                            reducedMotion || bird.getStunSteps() % 2 == 0 ? GOLD_BRIGHT : DANGER);
                 }
             }
             double baseAngle = reducedMotion
@@ -559,6 +565,7 @@ public final class GameRenderer implements Disposable {
         float progress = 1f - (float) drop.stepsRemaining() / GameSession.DROP_RETURN_STEPS;
         float shadowW = bx(22 + 26 * progress);
         rect(ox + (SQUARE_WIDTH - shadowW) / 2, oy + by(10), shadowW, by(6), SHADOW);
+        if (reducedMotion) return;
         // Trailing pixel pips along the parabolic return path.
         for (int i = 1; i <= 3; i++) {
             float trailT = progress - i * 0.09f;
@@ -604,10 +611,13 @@ public final class GameRenderer implements Disposable {
         float clearance = side == Side.WHITE ? birdY - BOARD_Y : BOARD_Y + BOARD_HEIGHT - birdY;
         float hanging = Math.min(reach, Math.max(-reach, 2 * (clearance - 20) - reach));
         // Keep the same shoulder throughout a pickup. Crossing the center file cannot flip the sling.
-        float swing = reach - Math.abs(hanging);
+        float swing = reach - Math.abs(hanging) + Math.max(0, -hanging) * 0.5f;
         float x = birdX + (origin.getFile().ordinal() < 4 ? swing : -swing);
-        center.set(snap(Math.max(BOARD_X + 24, Math.min(BOARD_X + BOARD_WIDTH - 24, x))),
-                snap(birdY + (side == Side.WHITE ? -hanging : hanging)));
+        // Fold the swing back into play at a side wall, including when flying into a corner.
+        float left = BOARD_X + 24, right = BOARD_X + BOARD_WIDTH - 24;
+        if (x < left) x = left + (left - x);
+        if (x > right) x = right - (x - right);
+        center.set(snap(x), snap(birdY + (side == Side.WHITE ? -hanging : hanging)));
     }
 
     private static float birdX(Birb bird) { return snap(BOARD_X + ((float) bird.getX() + 25) * BOARD_SCALE_X); }
@@ -617,6 +627,12 @@ public final class GameRenderer implements Disposable {
     public void setBirdSkins(BirdSkin white, BirdSkin black) {
         whiteSkin = white == null ? BirdSkin.CLASSIC : white;
         blackSkin = black == null ? BirdSkin.CLASSIC : black;
+    }
+
+    private void spriteRect(float x, float y, float width, float height, Color color) {
+        batch.setColor(color);
+        batch.draw(sprites.solidPixel, snap(x), snap(y), snap(width), snap(height));
+        batch.setColor(Color.WHITE);
     }
 
     private void drawBirdSprite(Side side, float x, float y, float scale, boolean left, int frame) {
@@ -717,8 +733,9 @@ public final class GameRenderer implements Disposable {
             }
         } else {
             for (int i = 0; i < PROMOTION_PIECES.length; i++) {
-                stepped(PROMOTION_LEFT + i * PROMOTION_STEP, PROMOTION_BOTTOM,
-                        PROMOTION_WIDTH, PROMOTION_HEIGHT, CARD, EDGE);
+                float x = PROMOTION_LEFT + i * PROMOTION_STEP;
+                stepped(x, PROMOTION_BOTTOM, PROMOTION_WIDTH, PROMOTION_HEIGHT, CARD, EDGE);
+                rect(x + 6, PROMOTION_BOTTOM + 36, PROMOTION_WIDTH - 12, PROMOTION_HEIGHT - 42, DARK);
             }
         }
         shapes.end();
@@ -744,7 +761,7 @@ public final class GameRenderer implements Disposable {
             for (int i = 0; i < PROMOTION_PIECES.length; i++) {
                 PieceType type = PROMOTION_PIECES[i];
                 float center = PROMOTION_LEFT + i * PROMOTION_STEP + PROMOTION_WIDTH / 2f;
-                drawPiece(Piece.make(game.getChess().getSideToMove(), type), center, PROMOTION_BOTTOM + 74, 3);
+                drawPiece(Piece.make(game.getChess().getSideToMove(), type), center, PROMOTION_BOTTOM + 78, 4);
                 centered(matchText.get("overlay.promotion." + type.name()), center, PROMOTION_BOTTOM + 28, 2, GOLD);
             }
         }
