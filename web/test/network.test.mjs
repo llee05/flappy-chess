@@ -293,6 +293,39 @@ test('a friend\'s redial replaces a first dial the creator has not seen fail', a
   assert.equal(element('connection-failure').hidden, true, 'A replaced dial\'s deadline cannot end the started match');
 });
 
+test('late open and data callbacks from a replaced friend dial leave its replacement in control', async () => {
+  const { network, peers, channel, dataset, starts, element } = await connection({ host: true });
+  const stale = channel('friend'), current = channel('friend');
+  peers[0].emit('connection', stale);
+  peers[0].emit('connection', current);
+  stale.emit('open');
+  assert.equal(starts.length, 0);
+  assert.equal(dataset.roomState, 'connecting');
+  current.open = true;
+  current.emit('open');
+  const received = [];
+  network.bind(data => received.push(data), () => {}, () => {});
+  stale.emit('data', JSON.stringify({ type: 'bye' }));
+  assert.equal(element('connection-failure').hidden, true);
+  current.emit('data', 'current match packet');
+  assert.deepEqual(received, ['current match packet']);
+  assert.equal(starts.length, 1);
+});
+
+test('a failed outgoing dial cannot start or end a match while waiting to redial', async () => {
+  const { dials, starts, due, element } = await connection();
+  const stale = dials[0];
+  stale.emit('error', { type: 'negotiation-failed' });
+  stale.emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  assert.equal(starts.length, 0);
+  due(1000);
+  assert.equal(dials.length, 2);
+  stale.emit('data', JSON.stringify({ type: 'bye' }));
+  assert.equal(element('connection-failure').hidden, true);
+  dials[1].emit('data', JSON.stringify({ type: 'match-start', protocol }));
+  assert.equal(starts.length, 1);
+});
+
 test('another player cannot displace a friend who is still connecting', async () => {
   const { peers, channel } = await connection({ host: true });
   const friend = channel('guest'), stranger = channel('stranger');
