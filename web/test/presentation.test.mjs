@@ -216,3 +216,17 @@ test('a dialog that appears under a finger ignores that touch and taps during it
   dom.window.FlappyMobile.present({ ...playing, result: 'White wins', reason: 'Black ran out of time' });
   assert.equal(click(3, 5100), true, 'Staying open does not restart the guard');
 });
+
+test('the board accessible name follows keyboard and touch layouts on the same page', async () => {
+  let changed;
+  const media = { matches: true, addEventListener(type, callback) { changed = callback; } };
+  const { byId } = await mobile({ matchMedia: () => media });
+  const label = () => byId('canvas').getAttribute('aria-label');
+  assert.equal(label(), 'Flappy Chess game board.');
+  media.matches = false;
+  changed();
+  assert.match(label(), /A\/D.*Space.*Enter/);
+  media.matches = true;
+  changed();
+  assert.equal(label(), 'Flappy Chess game board.');
+});
