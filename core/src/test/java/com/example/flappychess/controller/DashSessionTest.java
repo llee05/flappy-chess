@@ -116,4 +116,36 @@ class DashSessionTest {
         game.update(1f / 60);
         assertNotNull(game.getLastBump());
     }
+
+    private GameSession glancingApproach(double defenderX) {
+        GameSession game = new GameSession(MatchSettings.UNTIMED);
+        press(game, Keys.E);
+        var white = game.getWhite();
+        white.reconcile(white.snapshot().at(300, 300), 1);
+        white.setVelocityX(1.7);
+        game.getBlack().restore(new Birb.Motion(defenderX, 345, 0, 0));
+        game.keyDown(Keys.D);
+        press(game, Keys.SPACE);
+        return game;
+    }
+
+    @Test void glancingEntryDropsCargoEvenWhenCentersAreMovingFartherApart() {
+        GameSession game = glancingApproach(351);
+        // One pixel of air between the side faces. The loaded bird enters
+        // through the left face while climbing past the defender's top corner.
+        game.update(1f / 60);
+        assertNotNull(game.getLastBump());
+        assertEquals(Square.E2, game.getDropReturn().origin());
+        assertNull(game.getCarrier());
+        assertTrue(game.getHistory().isEmpty());
+    }
+
+    @Test void clearingTheCornerKeepsCargo() {
+        GameSession game = glancingApproach(354);
+        for (int i = 0; i < 5; i++) game.update(1f / 60);
+        assertNull(game.getLastBump());
+        assertNull(game.getDropReturn());
+        assertEquals(Side.WHITE, game.getCarrier());
+        assertEquals(Birb.Weight.PAWN, game.getWhite().getWeight());
+    }
 }

@@ -118,14 +118,21 @@ public class Birb {
             return;
         }
         int effectiveInput = stunSteps > 0 ? 0 : horizontalInput;
+        double cruiseSpeed = HORIZONTAL_MOVE_SPEED * weight.travel;
         if (effectiveInput != 0) {
-            double targetVelocity = effectiveInput * HORIZONTAL_MOVE_SPEED * weight.travel;
+            double targetVelocity = effectiveInput * cruiseSpeed;
             double acceleration = Math.signum(velocityX) == -effectiveInput
                     ? HORIZONTAL_TURN_ACCELERATION
                     : HORIZONTAL_ACCELERATION;
 
             velocityX = moveToward(velocityX, targetVelocity, acceleration * weight.travel);
         } else {
+            // Shed excess burst speed at least as quickly as holding forward.
+            // During stun the impact supplies the recoil.
+            if (stunSteps == 0 && Math.abs(velocityX) > cruiseSpeed) {
+                velocityX = moveToward(velocityX, Math.copySign(cruiseSpeed, velocityX),
+                        HORIZONTAL_ACCELERATION * weight.travel);
+            }
             velocityX *= HORIZONTAL_FRICTION;
         }
 
@@ -142,18 +149,18 @@ public class Birb {
     }
 
     public void constrainToBounds(double maxWidth, double maxHeight) {
-        if (x < 0) {
+        if (x <= 0) {
             x = 0;
             velocityX = Math.max(0, velocityX);
-        } else if (x + width > maxWidth) {
+        } else if (x + width >= maxWidth) {
             x = maxWidth - width;
             velocityX = Math.min(0, velocityX);
         }
 
-        if (y < 0) {
+        if (y <= 0) {
             y = 0;
             velocityY = Math.max(0, velocityY);
-        } else if (y + height > maxHeight) {
+        } else if (y + height >= maxHeight) {
             y = maxHeight - height;
             velocityY = Math.min(0, velocityY);
         }

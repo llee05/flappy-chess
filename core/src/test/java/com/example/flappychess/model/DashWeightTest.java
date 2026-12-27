@@ -81,4 +81,25 @@ class DashWeightTest {
             }
         }
     }
+
+    @Test void releasingAfterTheBurstKeepsMomentumButCoastsLessThanAFile() {
+        for (Birb.Weight weight : Birb.Weight.values()) {
+            for (int direction : new int[] {-1, 1}) {
+                Birb bird = new Birb(375, 375, 50, 50, direction);
+                bird.setWeight(weight);
+                bird.setHorizontalInput(direction);
+                assertTrue(bird.dash());
+                for (int i = 0; i < Birb.DASH_STEPS; i++) bird.update();
+                double release = bird.getX();
+                bird.setHorizontalInput(0);
+                bird.update();
+                double firstStep = direction * bird.getVelocityX();
+                assertTrue(firstStep > 0);
+                for (int i = 0; i < 180; i++) bird.update();
+                double coast = (bird.getX() - release) * direction;
+                assertTrue(coast > firstStep && coast < 100, weight + " coast " + coast);
+                assertEquals(0, bird.getVelocityX(), 1e-9);
+            }
+        }
+    }
 }
