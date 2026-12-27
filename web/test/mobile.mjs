@@ -125,6 +125,8 @@ export async function checkMobile(browser) {
   await sleep(200);
   assert.equal((await history()).ended, 'true', 'A touch that began before the result dialog must not press Play again');
   assert.equal(await evaluate("document.getElementById('mobile-result').hidden"), false);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#mobile-result [data-key]')].map(b => b.textContent)"),
+    ['Play again', 'Swap colors'], 'The rematch actions keep their visible names');
   await screenshot('mobile-result');
   await checkLayoutMatrix(page, 'timeout and long online votes', { advance: frame, inspect: resultProblems });
   // Sampling live flight and promotion reopens the result dialog. Let its full

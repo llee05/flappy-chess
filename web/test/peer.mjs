@@ -201,6 +201,8 @@ await withBrowser(async browser => {
     assert.equal(await page.evaluate("document.getElementById('network-status').getBoundingClientRect().width > 0"), true,
       'Rematch disagreement must be visible');
   }
+  assert.equal(await guest.evaluate("document.getElementById('network-status').textContent"),
+    'Rematch choices differ.', 'Touch disagreement must omit keyboard shortcuts');
   await checkPeerResultLayout(guest);
   await host.press('KeyX', 'x', 88);
   await advance(100);
@@ -211,6 +213,9 @@ await withBrowser(async browser => {
     assert.equal(await page.evaluate("document.getElementById('series-summary').dataset.secondPoints"), '1');
   }
   assert.equal(await guest.evaluate("document.getElementById('touch-first').dataset.side"), 'WHITE');
+  // Health warnings can temporarily replace the role during accelerated play.
+  assert.doesNotMatch(await guest.evaluate("document.getElementById('network-status').textContent"),
+    /P[12]|A\/D|Space|Enter|R keeps/i, 'Swapping colors must not restore keyboard guidance on touch');
   await touch.tap('[data-hold="E"]');
   await host.until(async () => {
     await advance(100);
