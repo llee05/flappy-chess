@@ -95,11 +95,11 @@ final class BrowserPreferences extends WebPreferences {
             const items = new Map();
             return {
                 get length() { return items.size; },
-                key(i) { return Array.from(items.keys())[i] ?? null; },
-                getItem(key) { return items.get(key) ?? null; },
-                setItem(key, value) { items.set(key, String(value)); },
-                removeItem(key) { items.delete(key); },
-                clear() { items.clear(); }
+                key: function(i) { return i < items.size ? Array.from(items.keys())[i] : null; },
+                getItem: function(key) { return items.has(key) ? items.get(key) : null; },
+                setItem: function(key, value) { items.set(key, String(value)); },
+                removeItem: function(key) { items.delete(key); },
+                clear: function() { items.clear(); }
             };
             """)
     private static native Storage memoryStorage();
