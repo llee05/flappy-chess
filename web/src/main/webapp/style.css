@@ -219,8 +219,8 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
   }
   .mobile #game-shell:has(#mobile-result:not([hidden])) #touch-controls { display: none; }
   #mobile-dialog { padding: 12px; }
-  #mobile-dialog:has(#mobile-result:not([hidden])) { width: min(calc(100% - 8px), 480px); padding: 8px; }
   #mobile-dialog:has(#mobile-result:not([hidden])) {
+    width: min(calc(100% - 8px), 480px); padding: 8px;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; align-items: center;
   }
   #mobile-dialog:has(#mobile-result:not([hidden])) > :is(h2, p),
@@ -391,11 +391,9 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
 /* Existing invite, opponent and settings flows share the banner palette. */
 .challenge-panel,
 .level-panel {
-  position: absolute;
+  position: relative;
   z-index: 5;
-  top: 52px;
-  left: 16px;
-  width: calc(100% - 32px);
+  width: 100%;
   margin: 0;
   padding: 16px;
   border: 3px solid #60372f;
@@ -403,7 +401,6 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
   background: #43667fee;
   box-shadow: inset 0 0 0 2px #91b2bf, 0 5px 0 #60372f;
 }
-.challenge-panel { top: 60px; }
 .challenge-create,
 #welcome .join-card .secondary-button,
 #welcome .level-choice,
@@ -435,11 +432,14 @@ body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
 }
 #welcome .join-card input { font-size: 12px; padding: 8px; }
 #welcome .join-card input::placeholder { color: #79554b; opacity: 1; }
+/* While a picker is open, tab and touch reach just that card's controls. */
+#welcome:is(.level-open, .challenge-open) .lobby-menu-card > :is(#onboarding, .lobby-actions, .lobby-secondary) { display: none; }
+#welcome:is(.level-open, .challenge-open) .lobby-details { display: none; }
 .level-panel { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
 .level-panel h2 { margin: 0; color: var(--cream); font: 700 17px/1.2 'Lobby Pixel', monospace; text-align: center; }
 .level-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #welcome .level-choice { display: flex; align-items: center; gap: 10px; }
-#welcome .level-choice small { min-width: 22px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
+#welcome .level-choice small { min-width: 22px; font-size: 12px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
 #welcome .level-choice.current { border-color: #fff6d8; box-shadow: inset 0 0 0 2px #e6a84f, 0 3px 0 #60372f; }
 #welcome .level-back { justify-self: center; width: 45%; background: #355570; }
 #welcome #status { margin: 12px 18px 0; color: #202538; font-size: 12px; line-height: 1.5; }
@@ -488,7 +488,7 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   #welcome .mode-button { height: 11cqw; font-size: 4.65cqw; }
   #welcome #challenge { font-size: 3.6cqw; }
   .lobby-secondary { height: 9cqw; }
-  #welcome .lobby-secondary button { font-size: 2.4cqw; }
+  #welcome .lobby-secondary button { font-size: max(12px, 2.4cqw); }
 }
 @media (max-width: 720px) {
   .mobile #welcome { padding: 0; }
@@ -505,8 +505,8 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   .lobby-secondary { height: 56px; gap: 8px; margin-top: 18px; }
   #welcome .lobby-secondary button { flex-direction: column; gap: 4px; padding: 4px 1px; font-size: 12px; }
   .utility-icon { width: 22px; height: 22px; }
-  .challenge-panel { top: 54px; left: 8px; width: calc(100% - 16px); padding: 12px; }
-  .level-panel { top: 52px; left: 8px; width: calc(100% - 16px); padding: 12px; gap: 10px; }
+  .challenge-panel { padding: 12px; }
+  .level-panel { padding: 12px; gap: 10px; }
   .level-panel h2 { font-size: 13px; }
   #welcome .level-choice { gap: 7px; padding: 6px; font-size: 12px; }
   #welcome .join-card input { font-size: 16px; }
@@ -517,6 +517,10 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   #welcome .lobby-page { padding-right: 10px; padding-left: 10px; }
   #welcome .mode-button { height: 58px; }
   #welcome .setting-controls { grid-template-columns: 1fr; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .lobby-hero { width: min(220px, 100%); }
+  .lobby-menu-card { margin-top: 14px; padding-top: 40px; }
 }
 @media (max-height: 560px) and (min-width: 721px) {
   .lobby-hero { width: 400px; }
@@ -717,4 +721,14 @@ body[data-connection="closed"] #result-share { display: none; }
   .onboarding[data-visitor="new"] > .onboarding-new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .onboarding-actions { flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px; }
   .onboarding[data-visitor="returning"] { padding: 0 6px; }
+}
+
+/* A selectable share link and its copy prompt share one row while the round buttons stay in view. */
+.mobile #result-share:has(#result-share-text:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #mobile-dialog:has(#mobile-result:not([hidden])) { padding: 8px; }
+  #mobile-dialog:has(#mobile-result:not([hidden])) > :is(h2, p) { margin-bottom: 6px; }
+  #mobile-dialog .result-summary { line-height: 1.3; }
 }

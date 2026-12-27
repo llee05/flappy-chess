@@ -418,6 +418,8 @@ function lobbyPanelProblems(evaluate) {
       problems.push('keyboard rematch instructions in touch settings');
     welcome.classList.remove('menu-open');
     window.setLobbyLevelOpen(true);
+    if (!byId('level-panel').contains(document.activeElement) || byId('matchmake').getClientRects().length)
+      problems.push('opponent picker must receive focus without underlying mode controls');
     check('level picker');
     window.setLobbyLevelOpen(false);
     window.setLobbyChallengeOpen(true);
@@ -446,9 +448,21 @@ function resultProblems(evaluate) {
     const check = name => problems.push(...inspect().map(issue => name + ': ' + issue));
     document.body.classList.add('online');
     byId('network-bar').hidden = false;
+    // Promotion ownership and waiting notice while pads are disabled.
+    const history = byId('history-summary').dataset;
+    history.ended = 'false';
+    const state = { turn: 'WHITE', white: '0:42', black: '1:00', promotion: true };
+    for (const ownSide of ['WHITE', 'BLACK']) {
+      FlappyMobile.present({ ...state, ownSide });
+      check('promotion on ' + ownSide);
+    }
+    history.ended = 'true';
+    FlappyMobile.present({ ...state, promotion: false, result: current.outcome, reason: current.reason });
     for (const [role, side] of [['host', 'White'], ['guest', 'Black']]) {
       byId('player-role').textContent = text('network', 'bar.role', { side: text('network', 'bar.role.' + side.toLowerCase()) });
       byId('network-health').textContent = text('network', 'health.unstable');
+      byId('network-status').textContent = text('network', 'status.slow', { status: text('network', 'bar.role.' + role), latency: 1234 });
+      check(role + ' slow');
       byId('network-status').textContent = text('network', 'status.interrupted.timed');
       check(role + ' interrupted');
       byId('network-status').textContent = text('match', 'rematch.differ');
