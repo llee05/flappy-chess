@@ -494,6 +494,46 @@ class PeerMatchTest {
         assertTrue(pair.host.getSession().getBlack().getVelocityX() > 0);
     }
 
+    @Test void guestVoteChangesCoalesceUntilTheHostHasSeenThePreviousChoice() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        pair.advance(61);
+        pair.guest.requestRematch(true);
+        pair.guest.requestRematch(false);
+        pair.guest.requestRematch(true);
+        pair.guest.requestRematch(false);
+        assertEquals(1, pair.toHost.size());
+        pair.flush();
+        assertTrue(pair.host.rematch().otherRequested());
+        assertFalse(pair.host.rematch().otherSwap());
+        pair.host.requestRematch(true);
+        pair.flush();
+        assertEquals(1, pair.host.getSession().getSeries().round());
+        pair.host.requestRematch(false);
+        pair.flush();
+        assertEquals(Side.BLACK, pair.guest.getOwnSide());
+        assertEquals(2, pair.guest.getSession().getSeries().round());
+    }
+
+    @Test void flagAtThePromotionDeadlinePrecedesTheChoiceOnBothPeers() {
+        for (boolean opponentHasRook : new boolean[]{true, false}) {
+            Pair pair = new Pair(Duration.ofSeconds(1),
+                    (opponentHasRook ? "kr6" : "k7") + "/4P3/8/8/8/8/8/7K w - - 0 1");
+            pair.host.getSession().getWhite().setY(125);
+            pair.press(pair.host, Keys.E);
+            pair.host.getSession().getWhite().setY(25);
+            pair.press(pair.host, Keys.E);
+            assertTrue(pair.guest.getSession().getChess().hasPendingPromotion());
+            pair.time.set(1_000_000_000L);
+            pair.press(pair.host, Keys.Q);
+            for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) {
+                assertEquals(opponentHasRook ? "Black wins" : "Draw", peer.getSession().getResult());
+                assertTrue(peer.getSession().getHistory().isEmpty());
+                assertEquals(0, peer.getSession().snapshot().whiteMillis());
+                assertEquals(1_000, peer.getSession().snapshot().blackMillis());
+            }
+        }
+    }
+
     @Test void staleSnapshotsAndDuplicateInputsCannotRewindTheMatch() {
         Pair pair = new Pair();
         pair.host.keyDown(Keys.D);
@@ -1958,12 +1998,14 @@ class PeerMatchTest {
             pair.guest.requestRematch(true);
             pair.flush();
         }
-        pair.time.addAndGet(4_000_000_000L);
-        pair.host.pulse();
-        pair.flush();
-        assertEquals(pair.host.status(), pair.host.status(true));
-        pair.guest.disconnect("left");
-        assertEquals("left", pair.guest.status(true));
+        Pair delayed = new Pair();
+        delayed.time.addAndGet(600_000_000L);
+        assertTrue(delayed.guest.status(true).startsWith("Slow connection"));
+        delayed.time.addAndGet(3_000_000_000L);
+        delayed.guest.pulse();
+        assertTrue(delayed.guest.status(true).contains("Host interrupted"));
+        delayed.guest.disconnect("left");
+        assertEquals("left", delayed.guest.status(true));
     }
 
     @Test void rematchStatusKeepsTheShippedWording() {
