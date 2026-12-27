@@ -11,6 +11,7 @@ import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.controller.ChessEngine;
 import com.example.flappychess.controller.FlightSchool;
 import com.example.flappychess.controller.MatchSetup;
+import com.example.flappychess.controller.MatchSeries;
 import com.example.flappychess.content.GameContent;
 import com.example.flappychess.controller.PeerMatch;
 import com.example.flappychess.controller.Postgame;
@@ -78,6 +79,8 @@ public final class WebLauncher {
                 : new FlappyChessGame(false, WebLauncher::leaveGame, tutorial, selectedSettings(), WebLauncher::exportPgn);
         game.setEquippedSkin(WebProgress.equippedSkin());
         launch(new ApplicationAdapter() {
+            private final LocalHistory history = new LocalHistory();
+
             @Override public void create() {
                 game.create();
                 if (tutorial) {
@@ -106,7 +109,7 @@ public final class WebLauncher {
                 describeFeedback(game.feedbackMessage(), game.isSoundEnabled());
                 describeTimeControl(game.getSession().getSettings().label());
                 describeSetup(game.getMatchSetup());
-                describeHistory(game.getSession(), game.getReview());
+                history.describe(game.getSession(), game.getReview());
                 describeSeries(game.getSession());
                 describeSolo(game.getSession());
                 describeResult(school == null ? game.getSession() : null, game.getReview(), null);
@@ -208,8 +211,12 @@ public final class WebLauncher {
             String reason, int moves, String score, String shareScore, String line, boolean online, String own, String other,
             String ownLabel, String otherLabel);
 
+    private static MatchSeries.State displayedSeries;
+
     static void describeSeries(GameSession game) {
         var series = game.getSeries();
+        if (series.equals(displayedSeries)) return;
+        displayedSeries = series;
         seriesSummary(series.round(), series.firstHalfPoints(), series.secondHalfPoints(), series.firstWhite(),
                 "Round " + series.round() + ". " + series.score() + ". " + series.nameFor(Side.WHITE)
                         + " is White; " + series.nameFor(Side.BLACK) + " is Black. "
@@ -224,6 +231,25 @@ public final class WebLauncher {
 
     @JSBody(params = "pgn", script = "const url = URL.createObjectURL(new Blob([pgn], {type: 'application/x-chess-pgn;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = 'flappy-chess.pgn'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);")
     private static native void downloadPgn(String pgn);
+
+    /** Local history is append-only within a session. Replicas can replace their history at the same ply. */
+    static final class LocalHistory {
+        private GameSession session;
+        private int moves, ply;
+        private boolean ended, reviewing;
+
+        void describe(GameSession game, PostgameReview review) {
+            int count = game.getHistory().size();
+            if (session == game && moves == count && ended == game.isGameOver()
+                    && reviewing == review.isActive() && ply == review.getPly()) return;
+            session = game;
+            moves = count;
+            ended = game.isGameOver();
+            reviewing = review.isActive();
+            ply = review.getPly();
+            describeHistory(game, review);
+        }
+    }
 
     static void describeHistory(GameSession game, PostgameReview review) {
         var moves = game.getHistory();
