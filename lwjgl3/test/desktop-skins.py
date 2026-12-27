@@ -133,10 +133,21 @@ with tempfile.TemporaryDirectory() as folder, (evidence / 'launcher.log').open('
 
     with game(profile, log) as window:
         assert preview(window, '10-restarted-setup-classic') == classic_preview
+        key('Down')
+        key('Down')
+        key('Left')
         click(window, 800, 160)
         click(window, 800, 290)
         mouse = birds(window, '11-mouse-picked-scarf')
         assert saved()['skin.equipped'] == 'SCARF'
+        time.sleep(60)
+        key('r')
+        assert birds(window, '12-keep-colors-scarf') == first
+
+    with game(profile, log) as window:
+        assert preview(window, '13-restarted-mouse-selection') == scarf_preview
+        key('Return')
+        assert birds(window, '14-restarted-mouse-selection-in-play') == first
 
     assert json.loads(saved()['progress.v1']) == record
     assert first[1] > classic[1] and first[0] == classic[0], (first, classic)
