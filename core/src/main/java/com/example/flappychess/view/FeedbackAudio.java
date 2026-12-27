@@ -20,25 +20,25 @@ final class FeedbackAudio implements Disposable {
         } catch (RuntimeException unavailable) {
             Gdx.app.log("Audio", "Sound preference storage is unavailable.");
         }
-        try {
-            load(Kind.FLAP, "flap");
-            load(Kind.DASH, "dash");
-            load(Kind.PICKUP, "pickup");
-            load(Kind.DROP, "drop");
-            load(Kind.CAPTURE, "capture");
-            load(Kind.ILLEGAL_DROP, "invalid");
-            load(Kind.CHECK, "check");
-            load(Kind.LOW_TIME, "low-time");
-            load(Kind.BUMP, "bump");
-            load(Kind.BUMP_DROP, "bump-drop");
-        } catch (RuntimeException unavailable) {
-            dispose();
-            Gdx.app.log("Audio", "Sound effects are unavailable on this device.");
-        }
+        if (Gdx.audio == null || Gdx.files == null) return;
+        load(Kind.FLAP, "flap");
+        load(Kind.DASH, "dash");
+        load(Kind.PICKUP, "pickup");
+        load(Kind.DROP, "drop");
+        load(Kind.CAPTURE, "capture");
+        load(Kind.ILLEGAL_DROP, "invalid");
+        load(Kind.CHECK, "check");
+        load(Kind.LOW_TIME, "low-time");
+        load(Kind.BUMP, "bump");
+        load(Kind.BUMP_DROP, "bump-drop");
     }
 
     private void load(Kind kind, String name) {
-        sounds.put(kind, Gdx.audio.newSound(Gdx.files.internal("sounds/" + name + ".wav")));
+        try {
+            sounds.put(kind, Gdx.audio.newSound(Gdx.files.internal("sounds/" + name + ".wav")));
+        } catch (RuntimeException unavailable) {
+            Gdx.app.log("Audio", "Could not load sound: " + name, unavailable);
+        }
     }
 
     void play(Kind kind) {
@@ -50,7 +50,13 @@ final class FeedbackAudio implements Disposable {
                     : kind == Kind.BUMP_DROP ? 0.52f
                     : kind == Kind.BUMP ? 0.38f
                     : 0.35f;
-            sound.play(volume);
+            try {
+                sound.play(volume);
+            } catch (RuntimeException unavailable) {
+                sounds.remove(sample);
+                sound.dispose();
+                Gdx.app.log("Audio", "Could not play sound: " + sample, unavailable);
+            }
         }
     }
 

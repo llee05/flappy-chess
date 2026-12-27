@@ -217,6 +217,7 @@ final class ActionFeedback implements Disposable {
     String calloutText() { return hasCallout() ? calloutText : ""; }
 
     private float calloutCurrentY() {
+        if (reducedMotion) return calloutY;
         float t = Math.min(1f, calloutAge / CALLOUT_DURATION);
         float eased = 1f - (1f - t) * (1f - t);
         return Math.min(GameRenderer.BOARD_Y + GameRenderer.BOARD_HEIGHT - 24, calloutY + eased * 22f);
@@ -238,6 +239,17 @@ final class ActionFeedback implements Disposable {
     void drawShapes(ShapeRenderer shapes) {
         for (Burst burst : bursts) {
             Kind kind = burst.event.kind();
+            if (reducedMotion && (kind == Kind.BUMP || kind == Kind.BUMP_DROP)) {
+                if (burst.age < 0.32f) {
+                    shapes.setColor(INK);
+                    drawClipped(shapes, burst.x - 12, burst.y - 4, 24, 8);
+                    drawClipped(shapes, burst.x - 4, burst.y - 12, 8, 24);
+                    shapes.setColor(kind == Kind.BUMP_DROP ? DANGER : GOLD);
+                    drawClipped(shapes, burst.x - 10, burst.y - 2, 20, 4);
+                    drawClipped(shapes, burst.x - 2, burst.y - 10, 4, 20);
+                }
+                continue;
+            }
             if (kind == Kind.BUMP_DROP) {
                 drawCarryingBump(shapes, burst);
                 continue;
@@ -248,7 +260,7 @@ final class ActionFeedback implements Disposable {
             }
             shapes.setColor(warning(kind) ? DANGER : kind == Kind.CAPTURE ? GOLD : MINT);
             if (kind == Kind.ILLEGAL_DROP || kind == Kind.NO_PIECE || kind == Kind.CHECK) {
-                if ((int) (burst.age * 12) % 2 == 0) {
+                if (reducedMotion || (int) (burst.age * 12) % 2 == 0) {
                     float x = GameRenderer.BOARD_X + burst.event.square().getFile().ordinal() * GameRenderer.SQUARE_WIDTH;
                     float y = GameRenderer.BOARD_Y + burst.event.square().getRank().ordinal() * GameRenderer.SQUARE_HEIGHT;
                     rect(shapes, x + 4, y + 4, GameRenderer.SQUARE_WIDTH - 8, 4);
@@ -256,7 +268,7 @@ final class ActionFeedback implements Disposable {
                     rect(shapes, x + 4, y + 4, 4, GameRenderer.SQUARE_HEIGHT - 8);
                     rect(shapes, x + GameRenderer.SQUARE_WIDTH - 8, y + 4, 4, GameRenderer.SQUARE_HEIGHT - 8);
                 }
-            } else if (kind != Kind.LOW_TIME) {
+            } else if (kind != Kind.LOW_TIME && !reducedMotion) {
                 int count = kind == Kind.CAPTURE ? 12 : kind == Kind.FLAP ? 4 : 8;
                 float radius = 14 + burst.age * (kind == Kind.CAPTURE ? 112 : 64);
                 float size = burst.age < 0.25f ? 6 : 4;
@@ -461,6 +473,7 @@ final class ActionFeedback implements Disposable {
     }
 
     float pickupOffset(Side side) {
+        if (reducedMotion) return 0;
         for (int i = bursts.size() - 1; i >= 0; i--) {
             Burst burst = bursts.get(i);
             if (burst.event.kind() == Kind.PICKUP && burst.event.side() == side && burst.age < 0.24f) {
@@ -471,6 +484,7 @@ final class ActionFeedback implements Disposable {
     }
 
     float dropOffset(Square square) {
+        if (reducedMotion) return 0;
         for (int i = bursts.size() - 1; i >= 0; i--) {
             Burst burst = bursts.get(i);
             Kind kind = burst.event.kind();
