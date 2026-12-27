@@ -66,26 +66,6 @@ class FlightDrillsTest {
     }
 
     @ParameterizedTest @EnumSource(Side.class)
-    void aPlayerCanFlyAllSixChessMovesAndRetryTheWholeLesson(Side side) {
-        FlightSchool school = school(MOVES, side);
-        Square[] destinations = side == Side.WHITE
-                ? new Square[] {Square.E3, Square.F4, Square.E4, Square.D3, Square.D4, Square.D3}
-                : new Square[] {Square.E6, Square.F5, Square.E5, Square.D6, Square.D5, Square.D6};
-        for (int piece = 0; piece < destinations.length; piece++) {
-            assertEquals(piece, school.getPieceLeg());
-            fly(school, school.target());
-            press(school, Keys.E);
-            assertEquals(side, school.getSession().getCarrier());
-            deliver(school, destinations[piece]);
-        }
-        assertTrue(school.offersMatchSteps());
-        press(school, Keys.R);
-        assertEquals(MOVE_PAWN, school.getStage());
-        assertEquals(side, school.getSide());
-        assertFalse(school.isScored());
-    }
-
-    @ParameterizedTest @EnumSource(Side.class)
     void dashRequiresTimingAtTheMarkedSquareAndRetriesImmediately(Side side) {
         FlightSchool school = school(FlightSchool.Drill.DASH, side);
         school.keyDown(Keys.D);
@@ -134,8 +114,10 @@ class FlightDrillsTest {
         FlightSchool school = school(RECOVERY, side);
         GameSession game = school.getSession();
         assertEquals(side, game.getCarrier());
+        assertEquals(Square.NONE, school.target(), "The required bump comes before delivery");
         steps(school, 2);
         assertEquals(RECOVER, school.getStage());
+        assertEquals(side == Side.WHITE ? Square.D2 : Square.D7, school.target());
         assertTrue(game.getLastBump().dropped());
         assertTrue(bird(school).isStunned());
         assertNull(game.getCarrier());
@@ -189,8 +171,11 @@ class FlightDrillsTest {
         assertFrozen(school);
         assertFreshRetry(school, EVADE);
         press(school, Keys.SPACE);
-        steps(school, 60);
+        steps(school, 59);
+        assertEquals(Square.NONE, school.target(), "Dropping here would still fail the drill");
+        steps(school, 1);
         assertEquals(DELIVER, school.getStage());
+        assertEquals(side == Side.WHITE ? Square.D3 : Square.D6, school.target());
         assertNull(school.getSession().getLastBump());
         assertEquals(side, school.getSession().getCarrier());
         deliver(school, side == Side.WHITE ? Square.D3 : Square.D6);
@@ -305,6 +290,9 @@ class FlightDrillsTest {
         assertTrue(school.isComplete());
         assertFalse(school.getSession().isTimed());
         assertFrozen(school);
+        assertTrue(school.offersMatchSteps());
         assertFreshRetry(school, MOVE_PAWN);
+        assertEquals(side, school.getSide());
+        assertFalse(school.isScored());
     }
 }

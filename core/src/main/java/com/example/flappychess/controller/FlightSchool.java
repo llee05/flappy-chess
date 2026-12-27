@@ -379,7 +379,11 @@ public final class FlightSchool extends InputAdapter {
         if (isFinished()) return Square.NONE;
         // Carrying in the moves lesson, the board's legal-target diamonds are the targets.
         if (drill == Drill.MOVES) return session.getCarrier() == null ? origin() : Square.NONE;
-        if (drill != Drill.DELIVERIES) return session.getCarrier() == null && exercise() != Drill.DASH ? origin() : destination();
+        if (drill != Drill.DELIVERIES) {
+            if (session.getCarrier() == null && exercise() != Drill.DASH) return origin();
+            // A delivery during the required ram or evasion would fail this drill.
+            return stage == Stage.TAKE_BUMP || stage == Stage.EVADE ? Square.NONE : destination();
+        }
         return switch (stage) {
             case WHITE_FLY, WHITE_PICKUP -> Square.E2;
             case BLACK_FLY, BLACK_PICKUP -> Square.D7;
