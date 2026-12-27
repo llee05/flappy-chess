@@ -149,18 +149,18 @@ public class Birb {
     }
 
     public void constrainToBounds(double maxWidth, double maxHeight) {
-        if (x < 0) {
+        if (x <= 0) {
             x = 0;
             velocityX = Math.max(0, velocityX);
-        } else if (x + width > maxWidth) {
+        } else if (x + width >= maxWidth) {
             x = maxWidth - width;
             velocityX = Math.min(0, velocityX);
         }
 
-        if (y < 0) {
+        if (y <= 0) {
             y = 0;
             velocityY = Math.max(0, velocityY);
-        } else if (y + height > maxHeight) {
+        } else if (y + height >= maxHeight) {
             y = maxHeight - height;
             velocityY = Math.min(0, velocityY);
         }
