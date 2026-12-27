@@ -239,6 +239,7 @@ export async function checkOnboarding(browser) {
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-start')).display"), 'none');
     assert.equal(await evaluate("getComputedStyle(document.getElementById('onboarding-moves')).display !== 'none'"), true);
     await screenshot('onboarding-lobby-returning');
+    await desktop.close();
   }
 
   const phone = await browser.page();
@@ -297,4 +298,5 @@ export async function checkOnboarding(browser) {
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('challenge-panel')?.hidden === false && document.activeElement?.id === 'host'"),
     'opening the friend room panel');
   await screenshot('onboarding-friend-390x844');
+  await phone.close();
 }
