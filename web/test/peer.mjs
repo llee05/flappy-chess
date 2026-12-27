@@ -1,3 +1,4 @@
+import { checkPeerResultLayout } from './mobile.mjs';
 import assert from 'node:assert/strict';
 import { withBrowser, sleep } from './browser.mjs';
 import { touchControls } from './touch.mjs';
@@ -200,6 +201,7 @@ await withBrowser(async browser => {
     assert.equal(await page.evaluate("document.getElementById('network-status').getBoundingClientRect().width > 0"), true,
       'Rematch disagreement must be visible');
   }
+  await checkPeerResultLayout(guest);
   await host.press('KeyX', 'x', 88);
   await advance(100);
   for (const [page, side] of [[host, 'BLACK'], [guest, 'WHITE']]) {
