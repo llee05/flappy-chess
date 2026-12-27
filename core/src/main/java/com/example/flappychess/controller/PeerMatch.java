@@ -66,6 +66,9 @@ public final class PeerMatch extends InputAdapter {
     private SessionSnapshot latest;
     private boolean opened, remoteReady, started, disconnected, ownRematch, remoteRematch;
     private boolean ownSwap, remoteSwap;
+    // One guest vote on the wire at a time. Until its snapshot acknowledgement arrives,
+    // the host could already have matched either the previous vote or this one.
+    private Boolean confirmedGuestSwap, pendingGuestSwap;
     private int epoch, inputSequence, acknowledgedInput, stateSequence, receivedState;
     private long lastHeard, lastPing, lastSnapshot;
     private long simulatedAt, lastStateAt, interruptedUntil;
@@ -176,7 +179,7 @@ public final class PeerMatch extends InputAdapter {
     }
 
     private void startMatch() {
-        clearLocalInput();
+        interruptLocalInput();
         if (started) series.nextRound(session, ownSwap);
         session = sessions.get();
         series.observe(session);
@@ -271,7 +274,9 @@ public final class PeerMatch extends InputAdapter {
                 .anyMatch(event -> event.sequence() > previousFeedback
                         && (event.kind() == GameFeedback.Kind.BUMP || event.kind() == GameFeedback.Kind.BUMP_DROP));
         boolean newMatch = epoch != nextEpoch;
-        if (newMatch && epoch > 0 && state.series().firstWhite() != (series.state().firstWhite() != ownSwap)) {
+        boolean swapped = state.series().firstWhite() != series.state().firstWhite();
+        if (newMatch && epoch > 0 && !Boolean.valueOf(swapped).equals(confirmedGuestSwap)
+                && !Boolean.valueOf(swapped).equals(pendingGuestSwap)) {
             throw new IllegalArgumentException("Unagreed color swap");
         }
         if (resetInput) interruptLocalInput();
@@ -285,7 +290,8 @@ public final class PeerMatch extends InputAdapter {
         latest = state;
         series.restore(state.series());
         if (newMatch) {
-            clearLocalInput();
+            interruptLocalInput();
+            confirmedGuestSwap = pendingGuestSwap = null;
             inputSequence = 0;
             ownRematch = remoteRematch = false;
             session = sessions.get();
@@ -342,7 +348,12 @@ public final class PeerMatch extends InputAdapter {
         remoteSwap = bool(value, "hostSwap");
         started = true;
         if (session.isGameOver()) {
-            clearLocalInput();
+            if (pendingGuestSwap != null && bool(value, "guestRematch") && bool(value, "guestSwap") == pendingGuestSwap) {
+                confirmedGuestSwap = pendingGuestSwap;
+                pendingGuestSwap = null;
+                if (ownSwap != confirmedGuestSwap) sendVote();
+            }
+            interruptLocalInput();
             resetPredictionHistory(ack, session.getSimulationSteps());
         }
     }
@@ -901,13 +912,16 @@ public final class PeerMatch extends InputAdapter {
         ownRematch = true;
         ownSwap = swap;
         if (host && remoteRematch && ownSwap == remoteSwap) startMatch();
-        else {
-            JsonValue value = timedPacket("rematch");
-            put(value, "epoch", epoch);
-            put(value, "swap", swap);
-            send.accept(encode(value));
-            if (host) sendState();
-        }
+        else if (host || pendingGuestSwap == null) sendVote();
+    }
+
+    private void sendVote() {
+        if (!host) pendingGuestSwap = ownSwap;
+        JsonValue value = timedPacket("rematch");
+        put(value, "epoch", epoch);
+        put(value, "swap", ownSwap);
+        send.accept(encode(value));
+        if (host) sendState();
     }
 
     public void disconnect(String reason) {

@@ -458,6 +458,42 @@ class PeerMatchTest {
         assertEquals(Side.BLACK, pair.guest.getSession().getCarrier());
     }
 
+    @Test void aChangedGuestVoteInTransitCannotUndoAnAlreadyAgreedRound() {
+        for (boolean swap : new boolean[]{true, false}) {
+            Pair pair = new Pair(Duration.ofSeconds(1), null);
+            pair.advance(61);
+            pair.guest.requestRematch(swap);
+            pair.host.receive(pair.toHost.remove());
+            pair.host.requestRematch(swap); // Round two is committed, but the guest has not heard yet.
+            pair.guest.requestRematch(!swap);
+            pair.flush();
+            assertFalse(pair.guest.isDisconnected());
+            assertEquals(2, pair.guest.getSession().getSeries().round());
+            assertEquals(swap ? Side.WHITE : Side.BLACK, pair.guest.getOwnSide());
+            assertEquals(pair.host.getSession().getSeries(), pair.guest.getSession().getSeries());
+        }
+    }
+
+    @Test void heldKeysNeedANewPressAfterAnAgreedRematch() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) peer.keyDown(Keys.D);
+        pair.advance(61);
+        pair.host.requestRematch(true);
+        pair.guest.requestRematch(true);
+        pair.flush();
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) peer.keyDown(Keys.D);
+        pair.advance(2);
+        assertEquals(0, pair.host.getSession().getWhite().getVelocityX());
+        assertEquals(0, pair.host.getSession().getBlack().getVelocityX());
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) {
+            peer.keyUp(Keys.D);
+            peer.keyDown(Keys.D);
+        }
+        pair.advance(2);
+        assertTrue(pair.host.getSession().getWhite().getVelocityX() > 0);
+        assertTrue(pair.host.getSession().getBlack().getVelocityX() > 0);
+    }
+
     @Test void staleSnapshotsAndDuplicateInputsCannotRewindTheMatch() {
         Pair pair = new Pair();
         pair.host.keyDown(Keys.D);
