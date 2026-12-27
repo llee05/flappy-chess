@@ -74,6 +74,9 @@ public final class GameRenderer implements Disposable {
     private static final Color MENU_CLOUD_NEAR_SHADE = Color.valueOf("b6ddee");
     private static final Color MUTED = Color.valueOf("94a3b8");
     private static final Color DANGER = Color.valueOf("ed8c78");
+    static final float OVERLAY_SUMMARY_TOP = 580;
+    private static final float DRILL_RETRY_TOP = 390;
+
     private static final int PROMOTION_LEFT = 584, PROMOTION_BOTTOM = 278, PROMOTION_STEP = 112;
     private static final int PROMOTION_WIDTH = 96, PROMOTION_HEIGHT = 118;
     private static final int[] PROMOTION_KEYS = {Keys.Q, Keys.R, Keys.B, Keys.N};
@@ -652,6 +655,11 @@ public final class GameRenderer implements Disposable {
                 snap(y - height / 2), width, height);
     }
 
+    static float overlaySummarySpacing(int lines) {
+        float lastTop = DRILL_RETRY_TOP + 12 + PixelFont.GLYPH_HEIGHT * 2;
+        return Math.min(PANEL_LINE_SPACING, (OVERLAY_SUMMARY_TOP - lastTop) / Math.max(1, lines - 1));
+    }
+
     private void schoolOverlay() {
         if (school.offersMatchSteps()) { matchStepsOverlay(); return; }
         beginShapes();
@@ -666,9 +674,9 @@ public final class GameRenderer implements Disposable {
         centered(school.title(), 800, school.isScored() ? 700 : 528, 2, GOLD);
         lessonText(school.instruction(), school.isScored() ? 655 : 480, CREAM, 564, 34);
         if (school.isScored()) {
-            float y = 580;
+            float y = OVERLAY_SUMMARY_TOP;
             String[] lines = school.scoreSummary().split("\\n");
-            float spacing = Math.min(26, 176f / Math.max(1, lines.length - 1));
+            float spacing = overlaySummarySpacing(lines.length);
             for (String line : lines) {
                 centered(line, 800, y, 2, CREAM);
                 y -= spacing;

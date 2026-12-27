@@ -52,6 +52,14 @@ class GameRendererInputTest {
         }
     }
 
+    @Test void aNewBestMedalAndSkinLeaveRoomAboveTheRetryAndNextDrillButtons() {
+        float spacing = GameRenderer.overlaySummarySpacing(9);
+        float finalTop = Math.round((GameRenderer.OVERLAY_SUMMARY_TOP - 8 * spacing) / 2) * 2;
+        assertTrue(finalTop - 14 >= 390 + 12, "Leave a six-raster-pixel gap above the button border");
+        assertTrue(spacing >= 20, "The nine summary lines must also be distinct");
+        assertEquals(26, GameRenderer.overlaySummarySpacing(6));
+    }
+
     @Test void scoredSummaryLinesStayInsideTheSidePanelAboveTheBirdPortrait() {
         // The panel fill spans y 496..710 and the bird portrait's sprite reaches up to y 512;
         // a line's glyphs reach 14 logical pixels below its top.
