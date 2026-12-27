@@ -92,6 +92,12 @@ class FlightDrillsTest {
         Square target = side == Side.WHITE ? Square.F2 : Square.F7;
         for (Birb.Weight weight : new Birb.Weight[] {Birb.Weight.ROOK, Birb.Weight.QUEEN}) {
             assertEquals(weight == Birb.Weight.ROOK ? HEAVY_ROOK : HEAVY_QUEEN, school.getStage());
+            if (weight == Birb.Weight.QUEEN) {
+                String queen = school.text("weight.queen.instruction").replace("{origin}", side == Side.WHITE ? "D2" : "D7")
+                        .replace("{target}", target.name());
+                assertEquals(queen, school.instruction());
+                assertEquals(queen, school.touchInstruction());
+            }
             press(school, Keys.E);
             assertEquals(weight, bird(school).getWeight());
             deliver(school, target);

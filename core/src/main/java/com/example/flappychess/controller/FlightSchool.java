@@ -327,12 +327,9 @@ public final class FlightSchool extends InputAdapter {
         boolean black = !session.getHistory().isEmpty();
         Side active = black ? Side.BLACK : Side.WHITE;
         Birb bird = black ? session.getBlack() : session.getWhite();
-        if (black && stage.ordinal() < Stage.BLACK_FLY.ordinal()) stage = Stage.BLACK_FLY;
         if (session.getCarrier() == active) stage = black ? Stage.BLACK_DELIVER : Stage.WHITE_DELIVER;
-        else if (square(bird) == (black ? Square.D7 : Square.E2)
-                || stage == Stage.WHITE_DELIVER || stage == Stage.BLACK_DELIVER) {
-            stage = black ? Stage.BLACK_PICKUP : Stage.WHITE_PICKUP;
-        }
+        else if (square(bird) == (black ? Square.D7 : Square.E2)) stage = black ? Stage.BLACK_PICKUP : Stage.WHITE_PICKUP;
+        else stage = black ? Stage.BLACK_FLY : Stage.WHITE_FLY;
     }
 
     public String text(String key) { return content.get(key); }
@@ -372,7 +369,7 @@ public final class FlightSchool extends InputAdapter {
             case DEFEND -> stage == Stage.DELIVER ? "defend.deliver" : "defend.instruction";
             default -> throw new IllegalStateException();
         };
-        String compare = !isFinished() && exercise() == Drill.WEIGHT ? " " + text("weight.compare") : "";
+        String compare = stage == Stage.HEAVY_ROOK ? " " + text("weight.compare") : "";
         return text(key).replace("{origin}", origin().name()).replace("{target}", destination().name()) + compare;
     }
     public String controls(boolean touch) {
