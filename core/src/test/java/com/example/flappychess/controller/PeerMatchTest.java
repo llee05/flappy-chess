@@ -196,6 +196,30 @@ class PeerMatchTest {
         assertEquals(300, pair.host.getSession().getClock().getRemainingSeconds(Side.BLACK));
     }
 
+    @Test void missingFirstGuestReadyRecoversWithoutStartingTheClockTwice() {
+        AtomicLong now = new AtomicLong();
+        var toHost = new ArrayDeque<String>();
+        var toGuest = new ArrayDeque<String>();
+        var host = new PeerMatch(true, toGuest::add, now::get);
+        var guest = new PeerMatch(false, toHost::add, now::get);
+        host.open();
+        guest.open();
+        String initialReady = toHost.remove();
+        guest.receive(toGuest.remove());
+        now.set(2_000_000_000L);
+        assertFalse(host.isStarted());
+        guest.pulse();
+        while (!toHost.isEmpty()) host.receive(toHost.remove());
+        while (!toGuest.isEmpty()) guest.receive(toGuest.remove());
+        assertTrue(host.isStarted());
+        assertTrue(guest.isStarted());
+        now.addAndGet(500_000_000L);
+        host.receive(initialReady);
+        host.pulse();
+        assertEquals(299_500, host.getSession().snapshot().whiteMillis());
+        assertEquals(1, host.getSession().getSeries().round());
+    }
+
     @Test void hostsTimeControlOverridesGuestsDefaultAndIncrementCanExceedInitialTime() {
         Pair pair = new Pair(MatchSettings.minutes(10, 5));
         assertEquals(MatchSettings.minutes(10, 5), pair.guest.getSession().getSettings());

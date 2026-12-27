@@ -779,7 +779,8 @@ public final class PeerMatch extends InputAdapter {
             return;
         }
         if (now - lastPing >= 2_000_000_000L) {
-            send.accept(encode(timedPacket("ping")));
+            // A guest loading the first snapshot may have lost its opening ready packet.
+            send.accept(encode(timedPacket(!host && !started ? "ready" : "ping")));
             lastPing = now;
         }
         if (host && started) {
