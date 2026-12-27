@@ -127,6 +127,11 @@ export async function checkMobile(browser) {
   assert.equal(await evaluate("document.getElementById('mobile-result').hidden"), false);
   await screenshot('mobile-result');
   await checkLayoutMatrix(page, 'timeout and long online votes', { advance: frame, inspect: resultProblems });
+  // Sampling live flight and promotion reopens the result dialog. Let its full
+  // accidental-tap guard elapse in browser time before deliberately swapping.
+  const restoredAt = await evaluate('performance.now()');
+  await frame(600);
+  await until(() => evaluate(`performance.now() >= ${restoredAt} + 450`), 'waiting for the restored result guard');
   await touch.tap('#mobile-result [data-key="X"]');
   await frame();
   await until(() => evaluate("document.getElementById('touch-first').dataset.side === 'BLACK'"), 'touch pad following swapped player colors');
