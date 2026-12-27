@@ -44,6 +44,24 @@ class PixelSpritesTest {
         }
     }
 
+    @Test void wingCycleAndStillPosesUseExistingFramesForEverySkin() {
+        int[] beats = {0, 1, 2, 1};
+        for (int tick = 0; tick < 8; tick++) {
+            float time = (tick + 0.5f) / 7;
+            int expected = beats[tick % beats.length];
+            int frame = PixelSprites.flightFrame(time, false, false, false);
+            assertEquals(expected, frame);
+            assertEquals(1, PixelSprites.flightFrame(time, false, false, true));
+            assertEquals(2, PixelSprites.flightFrame(time, false, true, true));
+            assertEquals(1, PixelSprites.flightFrame(time, true, true, false));
+            for (BirdSkin skin : BirdSkin.values()) {
+                for (Side side : Side.values()) {
+                    assertEquals(256, PixelSprites.birdPixels(side, frame, skin).length);
+                }
+            }
+        }
+    }
+
     @Test void theClassicBirdKeepsItsShape() {
         int[] white = PixelSprites.birdPixels(Side.WHITE, 0, BirdSkin.CLASSIC);
         int[] black = PixelSprites.birdPixels(Side.BLACK, 0, BirdSkin.CLASSIC);
