@@ -81,26 +81,33 @@ class ProgressStoreTest {
     }
 
     @Test void allTenMedalAndBestSlotsSurviveAnUnrelatedUnlockAndReload() {
-        Storage disk = new Storage(null);
-        ProgressStore store = new ProgressStore(disk, bests);
-        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
-            bests.record(drill, Side.WHITE, FlightTargets.silverMillis(drill) + 1);
-            bests.record(drill, Side.BLACK, FlightTargets.silverMillis(drill));
+        Map<String, Object> legacy = new HashMap<>();
+        List<FlightSchool.Drill> drills = List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE);
+        for (FlightSchool.Drill drill : drills) {
+            legacy.put("flight-school.v1." + drill.name() + ".WHITE.millis", FlightTargets.silverMillis(drill) + 1);
+            legacy.put("flight-school.v1." + drill.name() + ".BLACK.millis", FlightTargets.silverMillis(drill));
+        }
+        Map<String, Object> saved = new HashMap<>(legacy);
+        Preferences prefs = preferences(saved);
+        ProgressStore store = new ProgressStore(ProgressStorage.preferences(prefs), new FlightBests(prefs));
+        for (FlightSchool.Drill drill : drills) {
             assertEquals(Medal.BRONZE, store.medal(drill, Side.WHITE));
             assertEquals(Medal.SILVER, store.medal(drill, Side.BLACK));
         }
-        assertTrue(disk.saves.isEmpty());
-        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
+        assertEquals(legacy, saved, "Reading legacy bests does not create a progress record");
+        for (FlightSchool.Drill drill : drills) {
             store.recordMedal(drill, Side.WHITE, Medal.GOLD);
             store.recordMedal(drill, Side.BLACK, Medal.BRONZE);
         }
         store.unlock(Achievement.ONLINE_MATCH);
-        ProgressStore reopened = new ProgressStore(disk, bests);
-        for (FlightSchool.Drill drill : List.of(DASH, WEIGHT, RECOVERY, DEFEND, COURSE)) {
+        Preferences reloaded = preferences(saved);
+        FlightBests reloadedBests = new FlightBests(reloaded);
+        ProgressStore reopened = new ProgressStore(ProgressStorage.preferences(reloaded), reloadedBests);
+        for (FlightSchool.Drill drill : drills) {
             assertEquals(Medal.GOLD, reopened.medal(drill, Side.WHITE));
             assertEquals(Medal.SILVER, reopened.medal(drill, Side.BLACK));
-            assertEquals(FlightTargets.silverMillis(drill) + 1, bests.get(drill, Side.WHITE));
-            assertEquals(FlightTargets.silverMillis(drill), bests.get(drill, Side.BLACK));
+            assertEquals(FlightTargets.silverMillis(drill) + 1, reloadedBests.get(drill, Side.WHITE));
+            assertEquals(FlightTargets.silverMillis(drill), reloadedBests.get(drill, Side.BLACK));
         }
     }
 
@@ -245,10 +252,8 @@ class ProgressStoreTest {
         assertEquals(Medal.SILVER, store.medal(COURSE, Side.WHITE));
     }
 
-    @Test void desktopPreferencesKeepTheRecordBesideExistingKeys() {
-        Map<String, Object> saved = new HashMap<>();
-        saved.put("flight-school.v1.DASH.WHITE.millis", 900L);
-        Preferences preferences = (Preferences) Proxy.newProxyInstance(getClass().getClassLoader(),
+    private Preferences preferences(Map<String, Object> saved) {
+        return (Preferences) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] {Preferences.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "contains" -> saved.containsKey((String) args[0]);
                     case "getString" -> saved.get((String) args[0]);
@@ -257,6 +262,12 @@ class ProgressStoreTest {
                     case "flush" -> null;
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    @Test void desktopPreferencesKeepTheRecordBesideExistingKeys() {
+        Map<String, Object> saved = new HashMap<>();
+        saved.put("flight-school.v1.DASH.WHITE.millis", 900L);
+        Preferences preferences = preferences(saved);
         ProgressStorage storage = ProgressStorage.preferences(preferences);
         assertNull(storage.load());
         ProgressStore store = new ProgressStore(storage, new FlightBests(preferences));
