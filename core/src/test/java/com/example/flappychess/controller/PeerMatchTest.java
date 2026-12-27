@@ -1939,6 +1939,33 @@ class PeerMatchTest {
         assertEquals(Side.WHITE, pair.guest.getOwnSide());
     }
 
+    @Test void touchPeersSeeTheirRolesAndVotesOnEitherColor() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        for (int round = 1; round <= 2; round++) {
+            assertEquals("You are the room creator", pair.host.status(true));
+            assertEquals("You are the room guest", pair.guest.status(true));
+            assertTrue(pair.host.status().contains("A/D"));
+            assertTrue(pair.guest.status().contains("E/Enter"));
+            assertEquals(round == 1 ? Side.WHITE : Side.BLACK, pair.host.getOwnSide());
+            pair.advance(61);
+            pair.host.requestRematch(true);
+            pair.flush();
+            assertEquals("OPPONENT: SWAP COLORS", pair.guest.status(true));
+            pair.guest.requestRematch(false);
+            pair.flush();
+            assertEquals("Rematch choices differ.", pair.host.status(true));
+            assertEquals("Rematch choices differ.", pair.guest.status(true));
+            pair.guest.requestRematch(true);
+            pair.flush();
+        }
+        pair.time.addAndGet(4_000_000_000L);
+        pair.host.pulse();
+        pair.flush();
+        assertEquals(pair.host.status(), pair.host.status(true));
+        pair.guest.disconnect("left");
+        assertEquals("left", pair.guest.status(true));
+    }
+
     @Test void rematchStatusKeepsTheShippedWording() {
         Pair pair = new Pair(new MatchSettings(1000, 0));
         pair.advance(61);

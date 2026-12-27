@@ -940,16 +940,21 @@ public final class PeerMatch extends InputAdapter {
         reconcileErrorX = reconcileErrorY = 0;
     }
 
-    public String status() {
+    public String status() { return status(false); }
+
+    public String status(boolean touch) {
         if (disconnected) return error;
         if (isInterrupted()) return text.get(session.isTimed() ? "status.interrupted.timed" : "status.interrupted.untimed");
         if (!started) return text.get("status.waiting");
-        if (ownRematch && remoteRematch && ownSwap != remoteSwap) return Postgame.text().get("rematch.differ");
+        if (ownRematch && remoteRematch && ownSwap != remoteSwap) return Postgame.text().get(touch ? "rematch.differ.touch" : "rematch.differ");
         if (ownRematch) return Postgame.text().get(ownSwap ? "rematch.own.SWAP" : "rematch.own.AGAIN")
                 + " " + Postgame.text().get("rematch.ownWaiting");
+        if (remoteRematch && touch) return Postgame.of(session, rematch()).choiceLabel(false);
         if (remoteRematch) return Postgame.text().get(remoteSwap ? "rematch.remote.SWAP" : "rematch.remote.AGAIN");
-        String base = text.format(host ? "status.host" : "status.guest", "side", GameSession.sideName(getOwnSide()));
+        String base = touch ? text.get(host ? "bar.role.host" : "bar.role.guest")
+                : text.format(host ? "status.host" : "status.guest", "side", GameSession.sideName(getOwnSide()));
         if (!session.isGameOver() && getConnectionQuality() == ConnectionQuality.POOR) {
+            if (touch) return text.format("status.slow.touch", "latency", effectiveLatencyMillis());
             return text.format("status.slow", "status", base, "latency", effectiveLatencyMillis());
         }
         return base;

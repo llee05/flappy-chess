@@ -83,7 +83,7 @@ final class PeerGame extends ApplicationAdapter {
 
     // DOM notices must update even when RAF is suspended in a hidden page.
     private void presentNetwork() {
-        PeerNetwork.status(match.status(), host, match.isStarted(), match.getOwnSide().name(),
+        PeerNetwork.status(match.status(MobileControls.isMobile()), host, match.isStarted(), match.getOwnSide().name(),
                 match.getSession().getSettings().label());
         PeerNetwork.health(match.connectionHealthLabel(), match.getConnectionQuality().name().toLowerCase(),
                 (int) match.getRttMillis(), (int) match.getStateAgeMillis());
