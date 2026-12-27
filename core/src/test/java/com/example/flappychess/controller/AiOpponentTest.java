@@ -116,6 +116,34 @@ class AiOpponentTest {
         }
     }
 
+    @Test void eachChessLevelRequestsTheSameOpeningPositionAtEveryFlightSpeed() {
+        for (ChessLevel level : ChessLevel.values()) for (Level flight : Level.values()) {
+            GameSession game = new GameSession(MatchSettings.UNTIMED);
+            int[] requests = {0};
+            ChessEngine engine = (fen, requestedLevel) -> {
+                assertEquals(new Board().getFen(), fen);
+                assertEquals(level, requestedLevel);
+                requests[0]++;
+                return new ChessEngine.Request() {
+                    public ChessEngine.State state() { return ChessEngine.State.READY; }
+                    public String move() { return "e2e4"; }
+                    public String failure() { return ""; }
+                };
+            };
+            AiOpponent ai = new AiOpponent(game, Side.WHITE, new SoloSettings(Side.BLACK, level, flight), engine);
+            boolean carried = false;
+            for (int steps = 0; game.getHistory().isEmpty() && steps < 5000; steps++) {
+                game.update(1f / 60, ai::step);
+                carried |= game.getCarrier() == Side.WHITE;
+            }
+            String settings = level + " / " + flight;
+            assertEquals(1, requests[0], settings);
+            assertTrue(carried, settings);
+            assertEquals(1, game.getHistory().size(), settings);
+            assertEquals("e2e4", game.getHistory().get(0).coordinate(), settings);
+        }
+    }
+
     @Test void aiCanDeliverAPromotion() {
         ChessGameModel model = new ChessGameModel();
         model.restorePosition("7k/P7/8/8/8/8/8/7K w - - 0 1");

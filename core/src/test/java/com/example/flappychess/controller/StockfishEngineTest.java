@@ -110,6 +110,39 @@ class StockfishEngineTest {
         assertEquals("load failed", second.failure());
     }
 
+    @Test void cancelledSearchFinishesBeforeTheReplacementUsesTheProcess() {
+        FakeProcess process = new FakeProcess();
+        StockfishEngine engine = new StockfishEngine(process, () -> 0);
+        process.output("uciok");
+        var first = engine.choose("opening", ChessLevel.PIGEON);
+        process.output("readyok");
+        var second = engine.choose("rematch", ChessLevel.HAWK);
+        assertEquals(ChessEngine.State.FAILED, first.state());
+        assertEquals("stop", process.commands.get(process.commands.size() - 1));
+        process.output("bestmove e2e4");
+        assertEquals(ChessEngine.State.THINKING, second.state());
+        assertEquals("isready", process.commands.get(process.commands.size() - 1));
+        process.output("readyok");
+        assertEquals("position fen rematch", process.commands.get(process.commands.size() - 2));
+        process.output("bestmove g1f3");
+        assertEquals("g1f3", second.move());
+    }
+
+    @Test void replacementCannotStartFromCancelledConfigurationAcknowledgement() {
+        FakeProcess process = new FakeProcess();
+        StockfishEngine engine = new StockfishEngine(process, () -> 0);
+        process.output("uciok");
+        engine.choose("cancelled", ChessLevel.EAGLE);
+        engine.cancel();
+        engine.choose("also cancelled", ChessLevel.HAWK);
+        engine.choose("latest", ChessLevel.EGG);
+        process.output("readyok");
+        assertFalse(process.commands.contains("position fen latest"));
+        process.output("readyok");
+        assertEquals("position fen latest", process.commands.get(process.commands.size() - 2));
+        assertEquals("go movetime 50", process.commands.get(process.commands.size() - 1));
+    }
+
     private static final class FakeProcess implements UciProcess {
         final List<String> commands = new ArrayList<>();
         Consumer<String> output, failure;
