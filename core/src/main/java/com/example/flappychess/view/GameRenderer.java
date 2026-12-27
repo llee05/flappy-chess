@@ -95,6 +95,8 @@ public final class GameRenderer implements Disposable {
     private final Texture scrollArtwork = new Texture(Gdx.files.internal("images/game-scrolls.png"));
     private final ActionFeedback feedback = new ActionFeedback();
     private final PostgameReview review = new PostgameReview();
+    private final ClockLabel whiteClock = new ClockLabel();
+    private final ClockLabel blackClock = new ClockLabel();
     private final GameContent matchText = new GameContent("match");
     private PeerMatch.Rematch rematch;
     // A fixed raster gives shapes, lettering, and sprites the same two-logical-pixel grid.
@@ -460,11 +462,26 @@ public final class GameRenderer implements Disposable {
         return ply == 0 ? null : moves.get(ply - 1);
     }
 
+    // The two clocks usually show the same labels for many consecutive frames.
+    static final class ClockLabel {
+        private long displayedSeconds = -1;
+        private String label;
+
+        String at(long seconds) {
+            if (displayedSeconds != seconds) {
+                label = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
+                displayedSeconds = seconds;
+            }
+            return label;
+        }
+    }
+
     private void drawClockText(GameSession game, Side side, float y) {
-        long seconds = game.getClock().getRemainingSeconds(side);
-        if (game.isTimed()) centered(String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60),
-                1324, y + 64, 6, seconds <= 30 ? DANGER : GOLD_BRIGHT);
-        else centered("UNTIMED", 1324, y + 58, 4, GOLD_BRIGHT);
+        if (game.isTimed()) {
+            long seconds = game.getClock().getRemainingSeconds(side);
+            ClockLabel clock = side == Side.WHITE ? whiteClock : blackClock;
+            centered(clock.at(seconds), 1324, y + 64, 6, seconds <= 30 ? DANGER : GOLD_BRIGHT);
+        } else centered(matchText.get("clock.untimed"), 1324, y + 58, 4, GOLD_BRIGHT);
     }
 
     private void drawBirdMarkers(GameSession game) {

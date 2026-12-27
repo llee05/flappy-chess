@@ -6,9 +6,26 @@ import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.Square;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameRendererInputTest {
+    @Test void clockLabelsReuseUnchangedSecondsAndRefreshOnTicksIncrementsAndRematches() {
+        var white = new GameRenderer.ClockLabel();
+        var black = new GameRenderer.ClockLabel();
+        String waiting = black.at(300);
+        assertEquals("05:00", waiting);
+        String minute = white.at(60);
+        assertEquals("01:00", minute);
+        assertSame(minute, white.at(60));
+        assertEquals("00:59", white.at(59));
+        assertEquals("01:04", white.at(64));
+        assertSame(waiting, black.at(300));
+        assertEquals("00:00", white.at(0));
+        assertEquals("05:00", white.at(300));
+        assertEquals("101:01", black.at(6061));
+    }
+
     @Test void promotionCardsMapToTheSameKeysAsKeyboardPromotion() {
         assertEquals(Keys.Q, GameRenderer.promotionKeyAt(new Vector2(632, 337)));
         assertEquals(Keys.R, GameRenderer.promotionKeyAt(new Vector2(744, 337)));
