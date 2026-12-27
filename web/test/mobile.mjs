@@ -206,7 +206,7 @@ export async function checkTouchLesson(browser) {
     await mobileLayoutFits(evaluate);
   };
   await stage('WHITE_FLY');
-  await checkLayoutMatrix(page, 'pawn lesson');
+  await checkLayoutMatrix(page, 'pawn lesson', { inspect: pawnLessonProblems });
   for (const [width, height] of [[844, 390], [667, 375]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
     await until(() => evaluate(`Math.abs(document.getElementById('canvas').width - document.getElementById('canvas').getBoundingClientRect().width) < 1`), 'resizing touch lesson canvas');
@@ -419,6 +419,28 @@ export async function layoutProblems(evaluate) {
 // All samples run in one browser task. Restore the live page before the next game frame.
 function sampleLayouts(evaluate, sample) {
   return layoutProblems(expression => evaluate(`(${sample})(() => ${expression})`));
+}
+
+// The HUD also serves longer drills that scroll. The pawn lesson must fit before scrolling.
+function pawnLessonProblems(evaluate) {
+  return sampleLayouts(evaluate, inspect => {
+    const problems = inspect();
+    if (!document.body.classList.contains('mobile')) return problems;
+    const hud = document.getElementById('mobile-hud');
+    const title = document.getElementById('mobile-lesson-title');
+    const instruction = document.getElementById('mobile-lesson-instruction');
+    const original = [title.textContent, instruction.textContent];
+    for (const side of ['WHITE', 'BLACK']) {
+      for (const action of ['FLY', 'PICKUP', 'DELIVER']) {
+        const stage = 'lesson.' + side + '_' + action;
+        title.textContent = FlappyText.get('flight-school', stage + '.title');
+        instruction.textContent = FlappyText.get('flight-school', stage + '.touchInstruction');
+        if (hud.scrollHeight > hud.clientHeight + 1) problems.push(stage + ' requires scrolling the lesson controls');
+      }
+    }
+    [title.textContent, instruction.textContent] = original;
+    return problems;
+  });
 }
 
 function lobbyPanelProblems(evaluate) {
