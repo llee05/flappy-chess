@@ -89,12 +89,14 @@ body.online #canvas { height: 100%; margin-top: 0; }
 @media (max-height: 650px) { article { padding: 20px; } h1 { font-size: 42px; } }
 
 /* The renderer crops to the square board; DOM controls keep their native size. */
-body.mobile { --network-space: 0px; --shell-top: env(safe-area-inset-top); }
-body.mobile.online { --network-space: calc(52px + env(safe-area-inset-top)); --shell-top: 0px; }
+body.mobile {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 .mobile #game-shell {
-  top: var(--network-space); bottom: auto; height: calc(100dvh - var(--network-space));
+  position: relative; inset: auto; grid-row: 2; min-height: 0; min-width: 0; container-type: size;
   display: flex; flex-direction: column; overflow: hidden;
-  padding: var(--shell-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+
   background:
     linear-gradient(90deg, transparent 0 16px, #d4edf7 16px 72px, transparent 72px) 12% 76% / 180px 18px no-repeat,
     linear-gradient(90deg, transparent 0 24px, #f3fbff 24px 96px, transparent 96px) 82% 70% / 220px 22px no-repeat,
@@ -102,7 +104,7 @@ body.mobile.online { --network-space: calc(52px + env(safe-area-inset-top)); --s
   /* Controls are never selected, called out or zoomed by a double tap. */
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
 }
-body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height: calc(100dvh - var(--network-space)); }
+body.mobile.online #game-shell { inset: auto; }
 .mobile .mobile-only { display: block; }
 .mobile #canvas { pointer-events: none; }
 /* Portrait: clocks and Lobby/Sound share one row so the board keeps the height. */
@@ -149,14 +151,22 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 .mobile input, .mobile select { font-size: 16px; min-height: 44px; }
 .mobile .setting-controls { gap: 8px; }
 .mobile fieldset { padding: 10px; }
-.mobile .controls { display: none; }
+.mobile .controls, .mobile .keyboard-note { display: none; }
+body:has(#welcome:not([hidden])) #game-shell { visibility: hidden; }
 .mobile #network-bar {
-  height: var(--network-space); gap: 8px; font-size: 12px;
-  padding: calc(4px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  position: static; grid-row: 1; height: auto; gap: 8px; padding: 3px 8px; font-size: 12px;
+}
+.mobile #network-status { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .mobile #network-bar { display: grid; grid-template-columns: auto 1fr auto; gap: 0 8px; }
+  .mobile #network-health { justify-self: start; }
+  .mobile #leave-room { grid-column: 3; grid-row: 1 / 3; }
+  .mobile #network-status { grid-column: 1 / 3; }
 }
 .mobile #player-role, .mobile #network-status, .mobile #network-health { font-size: 12px; }
 .mobile #leave-room { min-width: 44px; min-height: 44px; padding: 4px 10px; font-size: 12px; }
-.mobile #network-interruption { top: 6px; padding: 8px; font-size: 12px; line-height: 1.4; }
+/* The shell already accounts for the safe area on each side of the board. */
+.mobile #network-interruption { inset: 6px 8px auto; padding: 8px; font-size: 12px; line-height: 1.4; }
 .mobile #solo-fallback-note { top: 6px; right: 6px; font-size: 12px; padding: 2px 5px; }
 .mobile .local-action:disabled { cursor: default; }
 @media (max-width: 360px) {
@@ -169,16 +179,14 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   .mobile .pad-buttons button { min-height: 48px; }
 }
 /*
- * Landscape phones: Lobby, clocks and lesson text on the left, the board at
+ * Landscape touch screens: Lobby, clocks and lesson text on the left, the board at
  * full height in the middle and the pads on the right. The board is as large
  * as the height allows while both side columns keep their minimum widths.
  */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
   .mobile #game-shell {
-    --hud-min: 124px; --pads-min: 172px;
-    --board: min(calc(100dvh - var(--network-space) - var(--shell-top) - env(safe-area-inset-bottom) - 12px),
-      calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--hud-min) - var(--pads-min) - 24px));
-    display: grid; grid-template-columns: minmax(var(--hud-min), 1fr) var(--board) minmax(var(--pads-min), 1.35fr);
+    --hud-min: 112px; --pads-min: 168px;
+    display: grid; grid-template-columns: minmax(var(--hud-min), 1fr) auto minmax(var(--pads-min), 1.35fr);
     grid-template-rows: minmax(0, 1fr); column-gap: 8px; align-items: center;
   }
   .mobile #mobile-hud {
@@ -193,18 +201,34 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   /* Clocks are read, not tapped: compact, side by side when the column allows. */
   .mobile .mobile-clocks { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
   .mobile .clock { min-height: 0; padding: 4px 6px; }
-  .mobile #board-stage { grid-column: 2; grid-row: 1; width: var(--board); height: var(--board); margin: 0; aspect-ratio: auto; }
+  .mobile #board-stage { grid-column: 2; grid-row: 1; width: min(100cqh, calc(100cqw - var(--hud-min) - var(--pads-min) - 16px));
+    height: auto; margin: 0; aspect-ratio: 1; }
   .mobile #touch-controls { grid-column: 3; grid-row: 1; align-self: end; max-height: 100%; overflow-y: auto; padding: 0 8px 6px 0; }
   .touch-pad { margin-top: 6px; }
   /* Pick / drop sits under the steering arrows, never beside or under Flap; Dash sits under Flap. */
   .pad-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "left right flap" "carry carry dash"; }
-  .pad-buttons button { min-height: 44px; font-size: 13px; }
+  .pad-buttons button { min-height: 48px; font-size: 13px; }
   .pad-buttons button:nth-child(1) { grid-area: left; }
   .pad-buttons button:nth-child(2) { grid-area: right; }
   .pad-buttons .flap { grid-area: flap; }
   .pad-buttons .dash { grid-area: dash; }
   .pad-buttons .carry { grid-area: carry; font-size: 12px; }
+  /* When flight stops, use the space vacated by the pads for choices and votes. */
+  .mobile #game-shell:has(#mobile-result:not([hidden])) { grid-template-columns: var(--hud-min) minmax(0, 1fr); }
+  .mobile #game-shell:has(#mobile-result:not([hidden])) #board-stage {
+    align-self: stretch; width: 100%; height: 100%; aspect-ratio: auto;
+  }
+  .mobile #game-shell:has(#mobile-result:not([hidden])) #touch-controls { display: none; }
   #mobile-dialog { padding: 12px; }
+  .mobile #mobile-dialog:has(#mobile-result:not([hidden])) {
+    width: min(calc(100% - 8px), 480px); padding: 8px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; align-items: center;
+  }
+  #mobile-dialog:has(#mobile-result:not([hidden])) > :is(h2, p),
+  #mobile-dialog #mobile-result-summary { grid-column: 1; }
+  #mobile-dialog #mobile-result:not([hidden]) { display: contents; }
+  #mobile-result .round-actions { grid-column: 2; grid-row: 1 / 4; }
+  #mobile-result .round-actions button { padding: 4px; }
   #mobile-dialog h2 { margin-bottom: 6px; font-size: 16px; }
   /* A result fits the board-sized dialog on short phones: tighter text, same 44px targets. */
   #mobile-dialog p { margin-bottom: 8px; }
@@ -368,11 +392,9 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 /* Existing invite, opponent and settings flows share the banner palette. */
 .challenge-panel,
 .level-panel {
-  position: absolute;
+  position: relative;
   z-index: 5;
-  top: 52px;
-  left: 16px;
-  width: calc(100% - 32px);
+  width: 100%;
   margin: 0;
   padding: 16px;
   border: 3px solid #60372f;
@@ -380,7 +402,6 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
   background: #43667fee;
   box-shadow: inset 0 0 0 2px #91b2bf, 0 5px 0 #60372f;
 }
-.challenge-panel { top: 60px; }
 .challenge-create,
 #welcome .join-card .secondary-button,
 #welcome .level-choice,
@@ -401,7 +422,7 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 #welcome .level-choice:hover,
 #welcome .level-back:hover,
 #welcome .share-card button:hover { background: #c65b4e; }
-.challenge-divider { display: block; margin: 14px 0 8px; font: 700 11px/1 'Lobby Pixel', monospace; text-align: center; }
+.challenge-divider { display: block; margin: 14px 0 8px; font: 700 12px/1 'Lobby Pixel', monospace; text-align: center; }
 .join-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 #welcome input, #welcome select {
   min-height: 44px;
@@ -412,23 +433,24 @@ body.mobile.online #game-shell { top: var(--network-space); bottom: auto; height
 }
 #welcome .join-card input { font-size: 12px; padding: 8px; }
 #welcome .join-card input::placeholder { color: #79554b; opacity: 1; }
+/* While a picker is open, tab and touch reach just that card's controls. */
+#welcome:is(.level-open, .challenge-open) .lobby-menu-card > :is(#onboarding, .lobby-actions, .lobby-secondary) { display: none; }
+#welcome:is(.level-open, .challenge-open) .lobby-details { display: none; }
 .level-panel { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
 .level-panel h2 { margin: 0; color: var(--cream); font: 700 17px/1.2 'Lobby Pixel', monospace; text-align: center; }
 .level-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #welcome .level-choice { display: flex; align-items: center; gap: 10px; }
-#welcome .level-choice small { min-width: 22px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
+#welcome .level-choice small { min-width: 22px; font-size: 12px; padding: 4px; color: #60372f; background: #f1d19c; text-align: center; }
 #welcome .level-choice.current { border-color: #fff6d8; box-shadow: inset 0 0 0 2px #e6a84f, 0 3px 0 #60372f; }
 #welcome .level-back { justify-self: center; width: 45%; background: #355570; }
 #welcome #status { margin: 12px 18px 0; color: #202538; font-size: 12px; line-height: 1.5; }
 .share-card {
   position: fixed;
   z-index: 6;
-  top: 50%;
-  left: 50%;
-  width: min(600px, calc(100% - 32px));
-  max-height: calc(100dvh - 24px);
+  inset: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  width: auto; max-width: 600px; height: fit-content; margin: auto;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
   overflow-y: auto;
-  transform: translate(-50%, -50%);
   padding: 20px;
   border: 3px solid #60372f;
   color: var(--cream);
@@ -467,7 +489,7 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   #welcome .mode-button { height: 11cqw; font-size: 4.65cqw; }
   #welcome #challenge { font-size: 3.6cqw; }
   .lobby-secondary { height: 9cqw; }
-  #welcome .lobby-secondary button { font-size: 2.4cqw; }
+  #welcome .lobby-secondary button { font-size: max(12px, 2.4cqw); }
 }
 @media (max-width: 720px) {
   .mobile #welcome { padding: 0; }
@@ -482,12 +504,12 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   .mode-scene { right: 8px; width: 42%; }
   #welcome #challenge .mode-scene { width: 25%; }
   .lobby-secondary { height: 56px; gap: 8px; margin-top: 18px; }
-  #welcome .lobby-secondary button { flex-direction: column; gap: 4px; padding: 4px 1px; font-size: clamp(8px, 2.3vw, 11px); }
+  #welcome .lobby-secondary button { flex-direction: column; gap: 4px; padding: 4px 1px; font-size: 12px; }
   .utility-icon { width: 22px; height: 22px; }
-  .challenge-panel { top: 54px; left: 8px; width: calc(100% - 16px); padding: 12px; }
-  .level-panel { top: 52px; left: 8px; width: calc(100% - 16px); padding: 12px; gap: 10px; }
+  .challenge-panel { padding: 12px; }
+  .level-panel { padding: 12px; gap: 10px; }
   .level-panel h2 { font-size: 13px; }
-  #welcome .level-choice { gap: 7px; padding: 6px; font-size: 11px; }
+  #welcome .level-choice { gap: 7px; padding: 6px; font-size: 12px; }
   #welcome .join-card input { font-size: 16px; }
   .lobby-details { grid-template-columns: 1fr; }
   #welcome .solo-controls { grid-template-columns: 1fr; }
@@ -497,12 +519,16 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
   #welcome .mode-button { height: 58px; }
   #welcome .setting-controls { grid-template-columns: 1fr; }
 }
+@media (orientation: portrait) and (max-height: 600px) {
+  .lobby-hero { width: min(220px, 100%); }
+  .lobby-menu-card { margin-top: 14px; padding-top: 40px; }
+}
 @media (max-height: 560px) and (min-width: 721px) {
   .lobby-hero { width: 400px; }
   .lobby-menu-card { width: 430px; margin-top: 16px; }
   #welcome .mode-button { min-height: 44px; }
   .lobby-secondary { height: 44px; }
-  #welcome .lobby-secondary button { font-size: 10px; }
+  #welcome .lobby-secondary button { font-size: 12px; }
   .utility-icon { width: 20px; height: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -523,8 +549,17 @@ body[data-room-state="searching"] .lobby-menu-card { visibility: hidden; }
 #mobile-school-rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 #mobile-school-rules p { margin: 4px 0 0; }
 #mobile-dialog-note { white-space: pre-line; }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
   .mobile #mobile-school-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Leave room for both pawn lesson actions on short screens, even above the safe inset. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .mobile #mobile-hud:has(#mobile-lesson:not([hidden])) { padding-block: 2px; }
+  .mobile #mobile-hud:has(#mobile-lesson:not([hidden])) .mobile-clocks { gap: 4px; }
+  .mobile #mobile-hud:has(#mobile-lesson:not([hidden])) .clock { padding: 2px; }
+  .mobile #mobile-hud:has(#mobile-lesson:not([hidden])) .clock strong { font-size: 12px; }
+  #mobile-lesson { padding: 4px; line-height: 1.2; }
+  #mobile-lesson p { line-height: inherit; }
 }
 
 /* Friend rooms, invites and result sharing. */
@@ -564,9 +599,13 @@ body[data-connection="closed"] #result-share { display: none; }
 #result-share-text { min-height: 44px; border: 2px solid #af7953; color: #4c2828; background: #fff1ce; font-size: 13px; }
 #share-feedback { margin: 0; padding: 6px 8px; border: 2px solid #46516a; color: #f1dfb3; background: #20283cf5; font-size: 12px; line-height: 1.4; text-align: center; }
 #share-feedback:empty { display: none; }
-.mobile #result-share { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px)); }
+.mobile #result-share {
+  position: static; grid-row: 3; justify-self: center; transform: none;
+  width: min(480px, calc(100% - 16px)); margin: 4px 0;
+}
 .mobile #result-share .result-share-actions { display: none; }
 #mobile-dialog .result-summary { grid-column: 1 / -1; margin: 0; color: #f1dfb3; font-size: 13px; line-height: 1.5; white-space: pre-line; }
+.round-actions { grid-column: 1 / -1; }
 #mobile-result .share-action { background: #b6c2d0; border-top-color: #e3e7dc; }
 #mobile-result button.chosen { outline: 3px solid #efb95b; outline-offset: 2px; }
 #mobile-result button.requested { box-shadow: inset 0 -5px #78c4d0, 0 4px #171c2c; }
@@ -692,4 +731,14 @@ body[data-connection="closed"] #result-share { display: none; }
   .onboarding[data-visitor="new"] > .onboarding-new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .onboarding-actions { flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px; }
   .onboarding[data-visitor="returning"] { padding: 0 6px; }
+}
+
+/* A selectable share link and its copy prompt share one row while the round buttons stay in view. */
+.mobile #result-share:has(#result-share-text:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #mobile-dialog:has(#mobile-result:not([hidden])) { padding: 8px; }
+  #mobile-dialog:has(#mobile-result:not([hidden])) > :is(h2, p) { margin-bottom: 6px; }
+  #mobile-dialog .result-summary { line-height: 1.3; }
 }

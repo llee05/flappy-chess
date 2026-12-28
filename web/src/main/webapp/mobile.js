@@ -24,6 +24,7 @@
   const updateLayout = () => {
     release();
     document.body.classList.toggle('mobile', media.matches);
+    name(byId('canvas'), window.FlappyText.get('mobile', media.matches ? 'board.label.touch' : 'board.label'));
   };
   // Accessible names come from the catalog too; the markup keeps the same English as a fallback.
   const name = (element, value) => {
@@ -31,7 +32,6 @@
   };
   name(document.querySelector('.mobile-clocks'), window.FlappyText.get('mobile', 'hud.clocks'));
   name(document.querySelector('.match-actions'), window.FlappyText.get('mobile', 'hud.actions'));
-  name(byId('canvas'), window.FlappyText.get('mobile', 'board.label'));
   name(byId('touch-controls'), window.FlappyText.get('mobile', 'pads.label'));
   updateLayout();
   media.addEventListener('change', updateLayout);

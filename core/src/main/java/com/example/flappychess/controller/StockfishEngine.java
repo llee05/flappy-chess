@@ -10,6 +10,8 @@ public final class StockfishEngine implements ChessEngine {
     private final UciProcess process;
     private final LongSupplier clock;
     private Pending pending;
+    // UCI replies have no request id. Drain the outstanding readyok or bestmove before reuse.
+    private Pending cancelled;
     private boolean uciReady, unavailable, closed;
     private String failure = "Stockfish unavailable";
 
@@ -33,17 +35,20 @@ public final class StockfishEngine implements ChessEngine {
         if (unavailable || closed) next.fail(failure);
         else {
             pending = next;
-            if (uciReady) configure(next);
+            if (uciReady && cancelled == null) configure(next);
         }
         return next;
     }
 
     @Override public void cancel() {
-        if (pending != null && pending.state == State.THINKING) {
-            process.send("stop");
-            pending.fail("cancelled");
-        }
+        Pending old = pending;
         pending = null;
+        if (old == null || old.state != State.THINKING) return;
+        old.fail("cancelled");
+        if (old.configured) {
+            cancelled = old;
+            if (old.searching) process.send("stop");
+        }
     }
 
     private void configure(Pending request) {
@@ -57,9 +62,17 @@ public final class StockfishEngine implements ChessEngine {
     }
 
     private void receive(String output) {
-        if (output == null) return;
+        if (output == null || closed || unavailable) return;
         for (String raw : output.split("\\r?\\n")) {
             String line = raw.trim();
+            if (cancelled != null) {
+                boolean finished = cancelled.searching ? line.startsWith("bestmove ") : line.equals("readyok");
+                if (finished) {
+                    cancelled = null;
+                    if (pending != null) configure(pending);
+                }
+                continue;
+            }
             if (line.equals("uciok")) {
                 uciReady = true;
                 if (pending != null) configure(pending);

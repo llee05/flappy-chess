@@ -270,4 +270,20 @@ class BirbTest {
         assertEquals(770, birb.getX(), EPSILON);
         assertEquals(760, birb.getY(), EPSILON);
     }
+
+    @Test
+    void reachingAnExactBoundaryStopsOnlyOutwardVelocity() {
+        for (int direction : new int[] {-1, 1}) {
+            double edge = direction < 0 ? 0 : 750;
+            Birb bird = new Birb(edge, edge, 50, 50, direction);
+            bird.restore(new Birb.Motion(edge, edge, direction * 3.6, direction * 4.2));
+            bird.constrainToBounds(800, 800);
+            assertEquals(0, bird.getVelocityX(), EPSILON);
+            assertEquals(0, bird.getVelocityY(), EPSILON);
+            bird.restore(new Birb.Motion(edge, edge, -direction * 3.6, -direction * 4.2));
+            bird.constrainToBounds(800, 800);
+            assertEquals(-direction * 3.6, bird.getVelocityX(), EPSILON);
+            assertEquals(-direction * 4.2, bird.getVelocityY(), EPSILON);
+        }
+    }
 }

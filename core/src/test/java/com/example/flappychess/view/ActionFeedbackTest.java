@@ -4,6 +4,7 @@ import com.badlogic.gdx.Input.Keys;
 import com.example.flappychess.controller.GameSession;
 import com.example.flappychess.model.Birb;
 import com.example.flappychess.model.MatchSettings;
+import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.Square;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,6 +59,83 @@ class ActionFeedbackTest {
                 feedback.update(muted, 0);
                 assertEquals(1, volumes.size(), "Reduced motion must still respect device-local mute");
             } finally { feedback.dispose(); }
+        } finally {
+            com.badlogic.gdx.Gdx.app = previousApp;
+            com.badlogic.gdx.Gdx.audio = previousAudio;
+            com.badlogic.gdx.Gdx.files = previousFiles;
+        }
+    }
+
+    @Test void repeatedReplicaPickupsExpireAndReducedMotionKeepsTheMessageWithoutTheBob() {
+        GameSession host = new GameSession(MatchSettings.UNTIMED);
+        GameSession replica = new GameSession(MatchSettings.UNTIMED);
+        host.keyDown(Keys.E);
+        var snapshot = host.snapshot();
+        replica.restoreReplica(snapshot);
+        ActionFeedback feedback = new ActionFeedback(null);
+        feedback.update(replica, 0);
+        assertTrue(feedback.pickupOffset(Side.WHITE) < 0);
+        String pickup = feedback.message();
+        assertFalse(pickup.isEmpty());
+        feedback.setReducedMotion(true);
+        assertEquals(0, feedback.pickupOffset(Side.WHITE));
+        assertEquals(pickup, feedback.message());
+        feedback.setReducedMotion(false);
+        replica.restoreReplica(snapshot);
+        feedback.update(replica, 0.25f);
+        assertEquals(0, feedback.pickupOffset(Side.WHITE));
+        assertEquals(pickup, feedback.message());
+        replica.restoreReplica(snapshot);
+        feedback.update(replica, 2f);
+        assertEquals("", feedback.message());
+    }
+
+    @Test void missingAndFailedSamplesLeaveOtherNumberedSoundsUsable() {
+        var previousApp = com.badlogic.gdx.Gdx.app;
+        var previousAudio = com.badlogic.gdx.Gdx.audio;
+        var previousFiles = com.badlogic.gdx.Gdx.files;
+        var played = new java.util.ArrayList<String>();
+        var disposed = new java.util.ArrayList<String>();
+        try {
+            com.badlogic.gdx.Gdx.app = proxy(com.badlogic.gdx.Application.class, (o, method, args) -> null);
+            com.badlogic.gdx.Gdx.files = proxy(com.badlogic.gdx.Files.class, (o, method, args) ->
+                    new com.badlogic.gdx.files.FileHandle((String) args[0]));
+            com.badlogic.gdx.Gdx.audio = proxy(com.badlogic.gdx.Audio.class, (o, method, args) -> {
+                String name = ((com.badlogic.gdx.files.FileHandle) args[0]).name();
+                if (name.equals("dash.wav")) throw new IllegalStateException("Unavailable sample");
+                return proxy(com.badlogic.gdx.audio.Sound.class, (sound, call, values) -> {
+                    if (call.getName().equals("play")) {
+                        played.add(name);
+                        if (name.equals("flap.wav")) throw new IllegalStateException("Unavailable playback");
+                        return 1L;
+                    }
+                    if (call.getName().equals("dispose")) disposed.add(name);
+                    return null;
+                });
+            });
+            GameSession host = new GameSession(MatchSettings.UNTIMED);
+            host.keyDown(Keys.S);
+            host.keyDown(Keys.SPACE);
+            host.keyDown(Keys.E);
+            var snapshot = host.snapshot();
+            GameSession peer = new GameSession(MatchSettings.UNTIMED);
+            ActionFeedback feedback = new ActionFeedback();
+            try {
+                for (int i = 0; i < 3; i++) {
+                    peer.restoreReplica(snapshot);
+                    feedback.update(peer, 0.1f);
+                }
+                assertEquals(java.util.List.of("flap.wav", "pickup.wav"), played);
+                assertEquals(java.util.List.of("flap.wav"), disposed);
+                feedback.setSoundEnabled(false);
+                host.keyUp(Keys.E);
+                host.keyDown(Keys.E);
+                peer.restoreReplica(host.snapshot());
+                feedback.update(peer, 0);
+                assertEquals(2, played.size());
+            } finally { feedback.dispose(); }
+            assertEquals(9, disposed.size());
+            assertEquals(9, new java.util.HashSet<>(disposed).size());
         } finally {
             com.badlogic.gdx.Gdx.app = previousApp;
             com.badlogic.gdx.Gdx.audio = previousAudio;

@@ -64,6 +64,10 @@ export async function checkConnectionRetry(browser) {
 
   for (const creatorSees of [true, false]) {
     const label = creatorSees ? 'both players see the failed dial' : 'only the friend sees the failed dial';
+    if (!creatorSees) {
+      await host.send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
+      await host.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    }
     await openLobby(host, browser.url);
     await host.evaluate("document.getElementById('host').click()");
     await host.until(() => host.evaluate("document.body.dataset.roomState === 'waiting'"), `${label}: creating a room`);
@@ -91,6 +95,18 @@ export async function checkConnectionRetry(browser) {
     if (!creatorSees) await guest.screenshot('online-retry-friend');
 
     await started(host, guest, label);
+    for (const [page, role] of [[host, 'Creator'], [guest, 'Guest']]) {
+      const touch = page === guest || !creatorSees;
+      await page.until(async () => {
+        const guidance = await shown(page, 'network-status');
+        if (!touch) return guidance.includes('A/D or arrows');
+        if (guidance !== role) return false;
+        return page.evaluate(`(() => {
+          const status = document.getElementById('network-status');
+          return status.scrollWidth <= status.clientWidth;
+        })()`);
+      }, label + ': ' + role + ' sees guidance for their controls');
+    }
     for (const page of [host, guest]) {
       await page.evaluate("document.getElementById('leave-room').click()");
       await page.until(() => page.evaluate("!document.body?.dataset.game && document.getElementById('host')?.disabled === false"), `${label}: leaving`);

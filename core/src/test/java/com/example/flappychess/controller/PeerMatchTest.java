@@ -196,6 +196,30 @@ class PeerMatchTest {
         assertEquals(300, pair.host.getSession().getClock().getRemainingSeconds(Side.BLACK));
     }
 
+    @Test void missingFirstGuestReadyRecoversWithoutStartingTheClockTwice() {
+        AtomicLong now = new AtomicLong();
+        var toHost = new ArrayDeque<String>();
+        var toGuest = new ArrayDeque<String>();
+        var host = new PeerMatch(true, toGuest::add, now::get);
+        var guest = new PeerMatch(false, toHost::add, now::get);
+        host.open();
+        guest.open();
+        String initialReady = toHost.remove();
+        guest.receive(toGuest.remove());
+        now.set(2_000_000_000L);
+        assertFalse(host.isStarted());
+        guest.pulse();
+        while (!toHost.isEmpty()) host.receive(toHost.remove());
+        while (!toGuest.isEmpty()) guest.receive(toGuest.remove());
+        assertTrue(host.isStarted());
+        assertTrue(guest.isStarted());
+        now.addAndGet(500_000_000L);
+        host.receive(initialReady);
+        host.pulse();
+        assertEquals(299_500, host.getSession().snapshot().whiteMillis());
+        assertEquals(1, host.getSession().getSeries().round());
+    }
+
     @Test void hostsTimeControlOverridesGuestsDefaultAndIncrementCanExceedInitialTime() {
         Pair pair = new Pair(MatchSettings.minutes(10, 5));
         assertEquals(MatchSettings.minutes(10, 5), pair.guest.getSession().getSettings());
@@ -432,6 +456,82 @@ class PeerMatchTest {
         assertEquals("e4", pair.host.getSession().getHistory().get(0).notation());
         pair.press(pair.host, Keys.E);
         assertEquals(Side.BLACK, pair.guest.getSession().getCarrier());
+    }
+
+    @Test void aChangedGuestVoteInTransitCannotUndoAnAlreadyAgreedRound() {
+        for (boolean swap : new boolean[]{true, false}) {
+            Pair pair = new Pair(Duration.ofSeconds(1), null);
+            pair.advance(61);
+            pair.guest.requestRematch(swap);
+            pair.host.receive(pair.toHost.remove());
+            pair.host.requestRematch(swap); // Round two is committed, but the guest has not heard yet.
+            pair.guest.requestRematch(!swap);
+            pair.flush();
+            assertFalse(pair.guest.isDisconnected());
+            assertEquals(2, pair.guest.getSession().getSeries().round());
+            assertEquals(swap ? Side.WHITE : Side.BLACK, pair.guest.getOwnSide());
+            assertEquals(pair.host.getSession().getSeries(), pair.guest.getSession().getSeries());
+        }
+    }
+
+    @Test void heldKeysNeedANewPressAfterAnAgreedRematch() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) peer.keyDown(Keys.D);
+        pair.advance(61);
+        pair.host.requestRematch(true);
+        pair.guest.requestRematch(true);
+        pair.flush();
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) peer.keyDown(Keys.D);
+        pair.advance(2);
+        assertEquals(0, pair.host.getSession().getWhite().getVelocityX());
+        assertEquals(0, pair.host.getSession().getBlack().getVelocityX());
+        for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) {
+            peer.keyUp(Keys.D);
+            peer.keyDown(Keys.D);
+        }
+        pair.advance(2);
+        assertTrue(pair.host.getSession().getWhite().getVelocityX() > 0);
+        assertTrue(pair.host.getSession().getBlack().getVelocityX() > 0);
+    }
+
+    @Test void guestVoteChangesCoalesceUntilTheHostHasSeenThePreviousChoice() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        pair.advance(61);
+        pair.guest.requestRematch(true);
+        pair.guest.requestRematch(false);
+        pair.guest.requestRematch(true);
+        pair.guest.requestRematch(false);
+        assertEquals(1, pair.toHost.size());
+        pair.flush();
+        assertTrue(pair.host.rematch().otherRequested());
+        assertFalse(pair.host.rematch().otherSwap());
+        pair.host.requestRematch(true);
+        pair.flush();
+        assertEquals(1, pair.host.getSession().getSeries().round());
+        pair.host.requestRematch(false);
+        pair.flush();
+        assertEquals(Side.BLACK, pair.guest.getOwnSide());
+        assertEquals(2, pair.guest.getSession().getSeries().round());
+    }
+
+    @Test void flagAtThePromotionDeadlinePrecedesTheChoiceOnBothPeers() {
+        for (boolean opponentHasRook : new boolean[]{true, false}) {
+            Pair pair = new Pair(Duration.ofSeconds(1),
+                    (opponentHasRook ? "kr6" : "k7") + "/4P3/8/8/8/8/8/7K w - - 0 1");
+            pair.host.getSession().getWhite().setY(125);
+            pair.press(pair.host, Keys.E);
+            pair.host.getSession().getWhite().setY(25);
+            pair.press(pair.host, Keys.E);
+            assertTrue(pair.guest.getSession().getChess().hasPendingPromotion());
+            pair.time.set(1_000_000_000L);
+            pair.press(pair.host, Keys.Q);
+            for (PeerMatch peer : new PeerMatch[]{pair.host, pair.guest}) {
+                assertEquals(opponentHasRook ? "Black wins" : "Draw", peer.getSession().getResult());
+                assertTrue(peer.getSession().getHistory().isEmpty());
+                assertEquals(0, peer.getSession().snapshot().whiteMillis());
+                assertEquals(1_000, peer.getSession().snapshot().blackMillis());
+            }
+        }
     }
 
     @Test void staleSnapshotsAndDuplicateInputsCannotRewindTheMatch() {
@@ -1275,6 +1375,7 @@ class PeerMatchTest {
             double[] maxSingleCorrection = {0};
             double maxGuestX = 0;
             long maxGuestClockAhead = 0;
+            long maxClockGap = 0;
             boolean commanded = false;
             boolean initialFlightChecked = false;
             int timer = 0;
@@ -1304,6 +1405,7 @@ class PeerMatchTest {
                         long clockLead = guest.getSession().snapshot().whiteMillis()
                                 - host.getSession().snapshot().whiteMillis();
                         maxGuestClockAhead = Math.max(maxGuestClockAhead, clockLead);
+                        maxClockGap = Math.max(maxClockGap, Math.abs(clockLead));
                     }
                 } else {
                     host.pulse();
@@ -1314,6 +1416,10 @@ class PeerMatchTest {
             assertFalse(guest.isDisconnected());
             assertTrue(initialFlightChecked);
             assertEquals(0L, maxGuestClockAhead, "delay=" + delayMillis + "ms");
+            System.out.printf(java.util.Locale.ROOT,
+                    "peer delay=%dms rtt=%dms maxClockGap=%dms maxReceiveCorrection=%.2fpx finalXGap=%.2fpx%n",
+                    delayMillis, guest.getRttMillis(), maxClockGap, maxSingleCorrection[0],
+                    Math.abs(host.getSession().getBlack().getX() - guest.getSession().getBlack().getX()));
             assertTrue(maxSingleCorrection[0] <= 12.0 + 1e-6,
                     "delay=" + delayMillis + "ms maxSingleCorrection=" + maxSingleCorrection[0]);
             assertTrue(maxGuestX <= 585.0 + 12.0,
@@ -1389,6 +1495,7 @@ class PeerMatchTest {
         guest.open();
         double[] maxSingleCorrection = {0};
         long previousWhiteMillis = Long.MAX_VALUE;
+        long maxClockGap = 0;
         int timer = 0;
         for (int n = 0; n < 420; n++) {
             now.addAndGet(16_666_667L);
@@ -1406,6 +1513,8 @@ class PeerMatchTest {
                 host.update(1f / 60);
                 guest.update(1f / 60);
                 long currentWhiteMillis = guest.getSession().snapshot().whiteMillis();
+                maxClockGap = Math.max(maxClockGap, Math.abs(currentWhiteMillis
+                        - host.getSession().getClock().getRemainingMillis(Side.WHITE)));
                 assertTrue(currentWhiteMillis <= previousWhiteMillis,
                         "Guest active clock backtracked from " + previousWhiteMillis + " to " + currentWhiteMillis);
                 previousWhiteMillis = currentWhiteMillis;
@@ -1418,6 +1527,10 @@ class PeerMatchTest {
         assertFalse(guest.isDisconnected());
         assertTrue(maxSingleCorrection[0] <= 12.0 + 1e-6, "maxSingleCorrection=" + maxSingleCorrection[0]);
         assertEquals(host.getSession().getBlack().getX(), guest.getSession().getBlack().getX(), 1.0);
+        System.out.printf(java.util.Locale.ROOT,
+                "peer jitter maxClockGap=%dms maxReceiveCorrection=%.2fpx finalXGap=%.2fpx%n",
+                maxClockGap, maxSingleCorrection[0],
+                Math.abs(host.getSession().getBlack().getX() - guest.getSession().getBlack().getX()));
     }
 
     @Test void delayedGuestBoundaryDeliveryAndPromotionClockStayAuthoritative() {
@@ -1864,6 +1977,35 @@ class PeerMatchTest {
         assertEquals(new PeerMatch.Rematch(false, false, false, false, false), pair.guest.rematch(),
                 "A new round clears both choices");
         assertEquals(Side.WHITE, pair.guest.getOwnSide());
+    }
+
+    @Test void touchPeersSeeTheirRolesAndVotesOnEitherColor() {
+        Pair pair = new Pair(Duration.ofSeconds(1), null);
+        for (int round = 1; round <= 2; round++) {
+            assertEquals("Creator", pair.host.status(true));
+            assertEquals("Guest", pair.guest.status(true));
+            assertTrue(pair.host.status().contains("A/D"));
+            assertTrue(pair.guest.status().contains("E/Enter"));
+            assertEquals(round == 1 ? Side.WHITE : Side.BLACK, pair.host.getOwnSide());
+            pair.advance(61);
+            pair.host.requestRematch(true);
+            pair.flush();
+            assertEquals("OPPONENT: SWAP COLORS", pair.guest.status(true));
+            pair.guest.requestRematch(false);
+            pair.flush();
+            assertEquals("Rematch choices differ.", pair.host.status(true));
+            assertEquals("Rematch choices differ.", pair.guest.status(true));
+            pair.guest.requestRematch(true);
+            pair.flush();
+        }
+        Pair delayed = new Pair();
+        delayed.time.addAndGet(600_000_000L);
+        assertTrue(delayed.guest.status(true).startsWith("Slow connection"));
+        delayed.time.addAndGet(3_000_000_000L);
+        delayed.guest.pulse();
+        assertTrue(delayed.guest.status(true).contains("Host interrupted"));
+        delayed.guest.disconnect("left");
+        assertEquals("left", delayed.guest.status(true));
     }
 
     @Test void rematchStatusKeepsTheShippedWording() {

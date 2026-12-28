@@ -1,35 +1,75 @@
 package com.example.flappychess.web;
 
+import com.github.xpenatan.gdx.teavm.backends.web.WebPreferences;
+import java.util.HashMap;
+import java.util.Map;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Storage;
 
-/**
- * Prepares browser storage for gdx-teavm's preferences before libGDX opens them. Its preferences parse
- * every stored entry by type suffix, and one bad value (such as a hand-edited personal best) makes it
- * discard all of them, so the next flush would erase the player's other bests and the sound setting.
- * Without any storage it fails on every read, so a missing store is replaced by one for this visit.
- */
-final class BrowserPreferences {
-    /** gdx-teavm's key prefix for {@code Gdx.app.getPreferences("flappy-chess-settings")} (frozen format). */
-    static final String PREFIX = "pref:flappy-chess:flappy-chess-settings:";
+/** Keep the backend's typed preference format, but flush only changed keys to persistent storage. */
+final class BrowserPreferences extends WebPreferences {
+    static final String NAME = "flappy-chess-settings";
+    private static final String NAMESPACE = "flappy-chess:" + NAME;
+    static final String PREFIX = "pref:" + NAMESPACE + ":";
 
-    private BrowserPreferences() { }
+    private final Storage disk;
+    private final Storage buffer;
+    private final Map<String, String> saved;
 
-    /** Call before libGDX opens its preferences. Denied storage is left alone: reading it throws, and play continues. */
-    static void prepare() {
-        keepInMemoryWhenMissing();
-        dropUnreadable();
+    private BrowserPreferences(Storage disk, Storage buffer) {
+        super(buffer, NAMESPACE, false);
+        this.disk = disk;
+        this.buffer = buffer;
+        // Compare backend encodings so reading an old or unknown value never normalizes it on disk.
+        saved = encode();
     }
 
-    private static void dropUnreadable() {
-        Storage storage = localStorage();
-        if (storage == null) return;
-        try {
-            for (int i = storage.getLength() - 1; i >= 0; i--) {
-                String key = storage.key(i);
-                if (key != null && key.startsWith(PREFIX) && !readable(key, storage.getItem(key))) storage.removeItem(key);
-            }
-        } catch (RuntimeException unavailable) { /* Preferences are optional; play continues without them. */ }
+    static BrowserPreferences open() {
+        Storage disk = localStorage();
+        Storage buffer = memoryStorage();
+        if (disk != null) {
+            try {
+                for (int i = disk.getLength() - 1; i >= 0; i--) {
+                    String key = disk.key(i);
+                    if (key == null || !key.startsWith(PREFIX)) continue;
+                    try {
+                        String value = disk.getItem(key);
+                        if (value == null) continue;
+                        if (readable(key, value)) buffer.setItem(key, value);
+                        else disk.removeItem(key);
+                    } catch (RuntimeException unavailable) { /* Other entries may still be readable. */ }
+                }
+            } catch (RuntimeException unavailable) { /* Enumeration is optional, too. */ }
+        }
+        return new BrowserPreferences(disk, buffer);
+    }
+
+    private Map<String, String> encode() {
+        // WebPreferences.flush deletes its entire prefix before writing. Only let it clear this buffer.
+        buffer.clear();
+        super.flush();
+        Map<String, String> values = new HashMap<>();
+        for (int i = 0; i < buffer.getLength(); i++) {
+            String key = buffer.key(i);
+            values.put(key, buffer.getItem(key));
+        }
+        return values;
+    }
+
+    @Override public void flush() {
+        if (disk == null) return;
+        Map<String, String> current = encode();
+        for (var entry : current.entrySet()) {
+            if (entry.getValue().equals(saved.get(entry.getKey()))) continue;
+            disk.setItem(entry.getKey(), entry.getValue());
+            saved.put(entry.getKey(), entry.getValue());
+        }
+        for (var entries = saved.entrySet().iterator(); entries.hasNext();) {
+            var entry = entries.next();
+            if (current.containsKey(entry.getKey())) continue;
+            if (entry.getValue().equals(disk.getItem(entry.getKey()))) disk.removeItem(entry.getKey());
+            entries.remove();
+        }
     }
 
     /** Parses like gdx-teavm: the last key character names the type, and other suffixes are strings. */
@@ -51,14 +91,16 @@ final class BrowserPreferences {
     @JSBody(script = "try { return window.localStorage || null; } catch (error) { return null; }")
     private static native Storage localStorage();
 
-    // Some webviews expose a null localStorage. Nothing in it survives the reload that ends each game.
-    @JSBody(script = "try { if (window.localStorage) return; } catch (error) { return; }"
-            + " var items = {};"
-            + " Object.defineProperty(window, 'localStorage', { configurable: true, value: {"
-            + " get length() { return Object.keys(items).length; },"
-            + " key: function (index) { var keys = Object.keys(items); return index < keys.length ? keys[index] : null; },"
-            + " getItem: function (key) { return Object.prototype.hasOwnProperty.call(items, key) ? items[key] : null; },"
-            + " setItem: function (key, value) { items[key] = String(value); },"
-            + " removeItem: function (key) { delete items[key]; }, clear: function () { items = {}; } } });")
-    private static native void keepInMemoryWhenMissing();
+    @JSBody(script = """
+            const items = new Map();
+            return {
+                get length() { return items.size; },
+                key: function(i) { return i < items.size ? Array.from(items.keys())[i] : null; },
+                getItem: function(key) { return items.has(key) ? items.get(key) : null; },
+                setItem: function(key, value) { items.set(key, String(value)); },
+                removeItem: function(key) { items.delete(key); },
+                clear: function() { items.clear(); }
+            };
+            """)
+    private static native Storage memoryStorage();
 }

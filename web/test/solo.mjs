@@ -39,6 +39,20 @@ export async function checkSolo(browser) {
   assert.equal(carried, true, 'AI must visibly carry the piece');
   assert.equal(await evaluate("document.getElementById('solo-fallback-note')?.hidden ?? true"), true,
     'Backup AI note must remain hidden when Stockfish succeeds');
+  // Thinking and flight still update every frame. The completed move stays published through both.
+  const history = await evaluate(`(async () => {
+    const summary = document.getElementById('history-summary');
+    let changes = 0;
+    const observer = new MutationObserver(records => { changes += records.length; });
+    observer.observe(summary, { attributes: true });
+    for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+    observer.disconnect();
+    return { changes, ...summary.dataset };
+  })()`);
+  assert.equal(history.moves, '1');
+  assert.match(history.last, /^[a-h][1-8][a-h][1-8]$/);
+  assert.match(history.fen, / b /);
+  assert.equal(history.changes, 0, 'Flight after a delivery leaves the published history untouched');
   await screenshot('solo-ai-move');
   assert.equal(await evaluate("document.getElementById('canvas').getContext('webgl').getError()"), 0);
   await press('Escape', 'Escape', 27);
@@ -58,5 +72,6 @@ export async function checkSolo(browser) {
   await press('Escape', 'Escape', 27);
   await until(() => evaluate("document.getElementById('solo')?.disabled === false && !document.body?.dataset.game"), 'leaving solo');
   assert.equal(await evaluate('window.FlappySettings.solo().side'), 'WHITE', 'Solo lobby preferences persist');
+  await page.close();
   console.log('Solo browser checks passed: level picker, independent difficulties, physical AI delivery, lobby setup, controls, and exit.');
 }

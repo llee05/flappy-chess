@@ -16,6 +16,7 @@ import java.util.Random;
 
 /** Bounded incremental negamax search on an owned board, portable to TeaVM. */
 final class ChessSearch {
+    private static final Square[] SQUARES = Square.values();
     private static final int INF = 1_000_000;
     private static final class Node {
         final Move via;
@@ -50,8 +51,8 @@ final class ChessSearch {
             Node node = stack.peek();
             if (node.moves == null) {
                 nodes++;
-                node.moves = new ArrayList<>(board.legalMoves());
-                if (node.moves.isEmpty()) {
+                List<Move> legal = board.legalMoves();
+                if (legal.isEmpty()) {
                     finish(board.isKingAttacked() ? -100_000 - node.depth : 0);
                     continue;
                 }
@@ -61,6 +62,7 @@ final class ChessSearch {
                     finish(0); continue;
                 }
                 if (node.depth == 0) { finish(evaluate()); continue; }
+                node.moves = new ArrayList<>(legal);
                 node.moves.sort(Comparator.comparingInt((Move move) -> order(move)).reversed());
             }
             if (node.index >= node.moves.size() || node.alpha >= node.beta) { finish(node.best); continue; }
@@ -92,7 +94,7 @@ final class ChessSearch {
 
     private int evaluate() {
         int score = 0;
-        for (Square square : Square.values()) {
+        for (Square square : SQUARES) {
             if (square == Square.NONE) continue;
             Piece piece = board.getPiece(square);
             if (piece == Piece.NONE) continue;

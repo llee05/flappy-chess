@@ -151,6 +151,25 @@ class ProgressRulesTest {
         assertTrue(bests.get(DASH, Side.WHITE) > 0); // Personal bests are untouched.
     }
 
+    @Test void legacyBestsStayReadOnlyThroughPracticeFailureAndTheUnscoredMovesLesson() {
+        bests.record(DASH, Side.WHITE, 1800);
+        storage.record = "{\"schema\":1,\"achievements\":[\"FIRST_FLIGHT\"]}";
+        ProgressRules rules = rules();
+        for (FlightSchool.Result result : List.of(
+                new FlightSchool.Result(DELIVERIES, Side.WHITE, false, true, 0, 0, 0, 0, false, -1),
+                new FlightSchool.Result(WEIGHT, Side.WHITE, false, true, 0, 0, 0, 0, false, -1),
+                scored(COURSE, Side.BLACK, 900, false, 1, 0),
+                new FlightSchool.Result(MOVES, Side.BLACK, false, true, 0, 0, 0, 0, false, -1))) {
+            rules.finished(result);
+            assertEquals(List.of(), storage.saves);
+            assertEquals(BirdSkin.GOGGLES, rules.resolveSkin("GOGGLES"));
+            assertEquals(1800, bests.get(DASH, Side.WHITE));
+        }
+        rules.finished(clean(WEIGHT, Side.BLACK, 2000));
+        assertTrue(new ProgressStore(storage, bests).has(Achievement.FIRST_MEDAL));
+        assertEquals(1800, bests.get(DASH, Side.WHITE));
+    }
+
     @Test void aNewerRecordStillCountsForThisVisitButIsNeverOverwritten() {
         String newer = "{\"schema\":2,\"medals\":{},\"achievements\":[],\"trails\":true}";
         Storage storage = new Storage(newer);

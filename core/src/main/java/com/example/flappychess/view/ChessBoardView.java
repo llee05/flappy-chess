@@ -4,6 +4,8 @@ import com.github.bhlangonijr.chesslib.Board;
 import com.github.bhlangonijr.chesslib.File;
 import com.github.bhlangonijr.chesslib.Rank;
 import com.github.bhlangonijr.chesslib.Square;
+import com.github.bhlangonijr.chesslib.Piece;
+import com.github.bhlangonijr.chesslib.PieceType;
 import java.util.List;
 
 /** Board presentation state, independent of a window or graphics context. */
@@ -32,6 +34,13 @@ public class ChessBoardView {
         selectedSquare = square;
         legalTargets = List.copyOf(targets);
     }
+    /** Called for a legal destination. A diagonal pawn delivery captures even on an empty square. */
+    boolean isCaptureTarget(Square target) {
+        return board.getPiece(target) != Piece.NONE || (selectedSquare != Square.NONE
+                && board.getPiece(selectedSquare).getPieceType() == PieceType.PAWN
+                && selectedSquare.getFile() != target.getFile());
+    }
+
     public Square getSelectedSquare() { return selectedSquare; }
     public List<Square> getLegalTargets() { return legalTargets; }
 }

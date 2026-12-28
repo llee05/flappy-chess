@@ -148,6 +148,7 @@ await withBrowser(async browser => {
   await evaluate("document.getElementById('play').click()");
   await until(() => evaluate("document.body.dataset.game === 'ready' && document.body.dataset.timeControl === 'UNTIMED'"), 'starting untimed practice');
   await screenshot('untimed-practice');
+  await page.close();
   await checkHistory(browser);
   await checkSolo(browser);
   await checkProgress(browser);

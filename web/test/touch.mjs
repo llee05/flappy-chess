@@ -9,7 +9,8 @@ export function touchControls(page) {
       const button = document.querySelector(${JSON.stringify(selector)});
       if (!button || button.disabled) return null;
       const rect = button.getBoundingClientRect();
-      return rect.width && rect.height ? {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2} : null;
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      return rect.width && rect.height && button.contains(document.elementFromPoint(x, y)) ? {x, y} : null;
     })()`);
     assert(point, `Expected an enabled touch target: ${selector}`);
     contacts.set(id, { ...point, id });

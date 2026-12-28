@@ -51,6 +51,18 @@ class ChessClockTest {
     }
 
     @Test
+    void negativeMonotonicOriginsStillChargeElapsedTimeAcrossZero() {
+        ChessClock clock = new ChessClock(Duration.ofSeconds(3));
+        clock.tick(-2_000_000_000L, Side.WHITE);
+        clock.tick(-1_000_000_000L, Side.WHITE);
+        assertEquals(2_000, clock.getRemainingMillis(Side.WHITE));
+        clock.restore(500, 900, -1);
+        clock.tick(499_999_999L, Side.BLACK);
+        assertEquals(400, clock.getRemainingMillis(Side.BLACK));
+        assertEquals(500, clock.getRemainingMillis(Side.WHITE));
+    }
+
+    @Test
     void clockClampsAtZero() {
         ChessClock clock = new ChessClock(Duration.ofSeconds(1));
 

@@ -9,7 +9,8 @@ public class ChessClock {
 
     private long whiteRemainingNanos;
     private long blackRemainingNanos;
-    private long lastTickNanos = -1;
+    private long lastTickNanos;
+    private boolean started;
 
     public ChessClock(Duration initialTime) {
         long initialNanos = Math.max(0, initialTime.toNanos());
@@ -18,7 +19,8 @@ public class ChessClock {
     }
 
     public void tick(long nowNanos, Side sideToMove) {
-        if (lastTickNanos < 0) {
+        if (!started) {
+            started = true;
             lastTickNanos = nowNanos;
             return;
         }
@@ -63,5 +65,6 @@ public class ChessClock {
         whiteRemainingNanos = Math.max(0, whiteNanos);
         blackRemainingNanos = Math.max(0, blackNanos);
         lastTickNanos = nowNanos;
+        started = true;
     }
 }

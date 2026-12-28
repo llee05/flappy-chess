@@ -144,4 +144,30 @@ class BirbControllerTest {
         assertEquals(770, birb.getX(), EPSILON);
         assertEquals(760, birb.getY(), EPSILON);
     }
+
+    @Test
+    void reversingDuringABurstTakesEffectAfterItsLastStep() {
+        Birb bird = new Birb(375, 375, 50, 50);
+        BirbController controls = new BirbController(bird, 800, 800);
+        controls.handleKeyPressed(Keys.D);
+        controls.handleKeyPressed(Keys.S);
+        controls.update();
+        double burstVelocity = bird.getVelocityX();
+        controls.handleKeyPressed(Keys.A);
+        controls.handleKeyReleased(Keys.D);
+        for (int i = 1; i < Birb.DASH_STEPS; i++) {
+            controls.update();
+            assertEquals(burstVelocity, bird.getVelocityX(), EPSILON);
+        }
+        int remaining = bird.getDashCooldown();
+        for (int i = 0; i < remaining; i++) controls.update();
+        assertTrue(bird.getVelocityX() < 0);
+        controls.handleKeyPressed(Keys.S);
+        assertEquals(0, bird.getDashSteps(), "Holding dash through cooldown must not repeat it");
+        controls.handleKeyReleased(Keys.S);
+        controls.handleKeyPressed(Keys.S);
+        assertEquals(Birb.DASH_STEPS, bird.getDashSteps());
+        controls.update();
+        assertEquals(-burstVelocity, bird.getVelocityX(), EPSILON);
+    }
 }

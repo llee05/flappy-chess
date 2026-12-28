@@ -326,10 +326,12 @@ public final class GameSession extends InputAdapter {
         double rvy = white.getVelocityY() - black.getVelocityY();
         double impactSpeed = Math.hypot(rvx, rvy);
         if (impactSpeed < MIN_BUMP_SPEED) return;
+        boolean wasOverlapping = Math.abs(prevWhiteX - prevBlackX) < white.getWidth()
+                && Math.abs(prevWhiteY - prevBlackY) < white.getHeight();
         boolean swept = !white.overlaps(black);
         if (swept) {
             // Leaving an existing overlap is separation, not a new crossing.
-            if (Math.abs(prevWhiteX - prevBlackX) < 50 && Math.abs(prevWhiteY - prevBlackY) < 50) return;
+            if (wasOverlapping) return;
             double contact = sweptContact(prevWhiteX - prevBlackX, prevWhiteY - prevBlackY,
                     (white.getX() - prevWhiteX) - (black.getX() - prevBlackX),
                     (white.getY() - prevWhiteY) - (black.getY() - prevBlackY));
@@ -339,9 +341,12 @@ public final class GameSession extends InputAdapter {
             black.reconcile(black.snapshot().at(prevBlackX + (black.getX() - prevBlackX) * contact,
                     prevBlackY + (black.getY() - prevBlackY) * contact), 1);
         }
-        double prevDist = Math.hypot(prevWhiteX - prevBlackX, prevWhiteY - prevBlackY);
-        double dist = Math.hypot(white.getX() - black.getX(), white.getY() - black.getY());
-        if (!swept && dist > prevDist + 1e-6 && prevDist >= 10) return;
+        // A new overlap is contact even if the centers diverge on the other axis.
+        if (wasOverlapping) {
+            double prevDist = Math.hypot(prevWhiteX - prevBlackX, prevWhiteY - prevBlackY);
+            double dist = Math.hypot(white.getX() - black.getX(), white.getY() - black.getY());
+            if (dist > prevDist + 1e-6 && prevDist >= 10) return;
+        }
 
         double impactX = clamp((white.getX() + black.getX()) / 2.0 + 25.0, 0, 800);
         double impactY = clamp((white.getY() + black.getY()) / 2.0 + 25.0, 0, 800);

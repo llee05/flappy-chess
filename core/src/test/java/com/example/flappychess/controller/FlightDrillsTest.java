@@ -92,6 +92,12 @@ class FlightDrillsTest {
         Square target = side == Side.WHITE ? Square.F2 : Square.F7;
         for (Birb.Weight weight : new Birb.Weight[] {Birb.Weight.ROOK, Birb.Weight.QUEEN}) {
             assertEquals(weight == Birb.Weight.ROOK ? HEAVY_ROOK : HEAVY_QUEEN, school.getStage());
+            if (weight == Birb.Weight.QUEEN) {
+                String queen = school.text("weight.queen.instruction").replace("{origin}", side == Side.WHITE ? "D2" : "D7")
+                        .replace("{target}", target.name());
+                assertEquals(queen, school.instruction());
+                assertEquals(queen, school.touchInstruction());
+            }
             press(school, Keys.E);
             assertEquals(weight, bird(school).getWeight());
             deliver(school, target);
@@ -108,8 +114,10 @@ class FlightDrillsTest {
         FlightSchool school = school(RECOVERY, side);
         GameSession game = school.getSession();
         assertEquals(side, game.getCarrier());
+        assertEquals(Square.NONE, school.target(), "The required bump comes before delivery");
         steps(school, 2);
         assertEquals(RECOVER, school.getStage());
+        assertEquals(side == Side.WHITE ? Square.D2 : Square.D7, school.target());
         assertTrue(game.getLastBump().dropped());
         assertTrue(bird(school).isStunned());
         assertNull(game.getCarrier());
@@ -163,8 +171,11 @@ class FlightDrillsTest {
         assertFrozen(school);
         assertFreshRetry(school, EVADE);
         press(school, Keys.SPACE);
-        steps(school, 60);
+        steps(school, 59);
+        assertEquals(Square.NONE, school.target(), "Dropping here would still fail the drill");
+        steps(school, 1);
         assertEquals(DELIVER, school.getStage());
+        assertEquals(side == Side.WHITE ? Square.D3 : Square.D6, school.target());
         assertNull(school.getSession().getLastBump());
         assertEquals(side, school.getSession().getCarrier());
         deliver(school, side == Side.WHITE ? Square.D3 : Square.D6);
@@ -279,6 +290,9 @@ class FlightDrillsTest {
         assertTrue(school.isComplete());
         assertFalse(school.getSession().isTimed());
         assertFrozen(school);
+        assertTrue(school.offersMatchSteps());
         assertFreshRetry(school, MOVE_PAWN);
+        assertEquals(side, school.getSide());
+        assertFalse(school.isScored());
     }
 }

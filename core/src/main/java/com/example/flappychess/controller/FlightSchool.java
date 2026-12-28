@@ -327,12 +327,9 @@ public final class FlightSchool extends InputAdapter {
         boolean black = !session.getHistory().isEmpty();
         Side active = black ? Side.BLACK : Side.WHITE;
         Birb bird = black ? session.getBlack() : session.getWhite();
-        if (black && stage.ordinal() < Stage.BLACK_FLY.ordinal()) stage = Stage.BLACK_FLY;
         if (session.getCarrier() == active) stage = black ? Stage.BLACK_DELIVER : Stage.WHITE_DELIVER;
-        else if (square(bird) == (black ? Square.D7 : Square.E2)
-                || stage == Stage.WHITE_DELIVER || stage == Stage.BLACK_DELIVER) {
-            stage = black ? Stage.BLACK_PICKUP : Stage.WHITE_PICKUP;
-        }
+        else if (square(bird) == (black ? Square.D7 : Square.E2)) stage = black ? Stage.BLACK_PICKUP : Stage.WHITE_PICKUP;
+        else stage = black ? Stage.BLACK_FLY : Stage.WHITE_FLY;
     }
 
     public String text(String key) { return content.get(key); }
@@ -372,7 +369,7 @@ public final class FlightSchool extends InputAdapter {
             case DEFEND -> stage == Stage.DELIVER ? "defend.deliver" : "defend.instruction";
             default -> throw new IllegalStateException();
         };
-        String compare = !isFinished() && exercise() == Drill.WEIGHT ? " " + text("weight.compare") : "";
+        String compare = stage == Stage.HEAVY_ROOK ? " " + text("weight.compare") : "";
         return text(key).replace("{origin}", origin().name()).replace("{target}", destination().name()) + compare;
     }
     public String controls(boolean touch) {
@@ -382,7 +379,11 @@ public final class FlightSchool extends InputAdapter {
         if (isFinished()) return Square.NONE;
         // Carrying in the moves lesson, the board's legal-target diamonds are the targets.
         if (drill == Drill.MOVES) return session.getCarrier() == null ? origin() : Square.NONE;
-        if (drill != Drill.DELIVERIES) return session.getCarrier() == null && exercise() != Drill.DASH ? origin() : destination();
+        if (drill != Drill.DELIVERIES) {
+            if (session.getCarrier() == null && exercise() != Drill.DASH) return origin();
+            // A delivery during the required ram or evasion would fail this drill.
+            return stage == Stage.TAKE_BUMP || stage == Stage.EVADE ? Square.NONE : destination();
+        }
         return switch (stage) {
             case WHITE_FLY, WHITE_PICKUP -> Square.E2;
             case BLACK_FLY, BLACK_PICKUP -> Square.D7;

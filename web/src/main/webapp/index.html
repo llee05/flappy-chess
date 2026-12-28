@@ -49,8 +49,11 @@
         </div>
         <div id="mobile-result" class="action-grid" hidden>
           <p id="mobile-result-summary" class="result-summary"></p>
-          <button type="button" data-key="R">Play again</button><button type="button" data-key="X">Swap colors</button>
-          <button id="mobile-share-result" type="button" class="share-action" data-text="lobby:share.result.button">SHARE RESULT</button><button id="mobile-save-pgn" type="button" class="share-action" data-text="lobby:share.result.pgn">SAVE PGN</button>
+          <div class="round-actions action-grid">
+            <button type="button" data-key="R" data-text="mobile:dialog.result.again"></button>
+            <button type="button" data-key="X" data-text="mobile:dialog.result.swap"></button>
+            <button id="mobile-share-result" type="button" class="share-action" data-text="lobby:share.result.button">SHARE RESULT</button><button id="mobile-save-pgn" type="button" class="share-action" data-text="lobby:share.result.pgn">SAVE PGN</button>
+          </div>
         </div>
         <div id="mobile-complete" class="action-grid" hidden>
           <button type="button" data-key="ENTER">Play local</button><button type="button" data-key="R">Repeat lesson</button>
@@ -211,7 +214,14 @@
             <p><strong>WHITE</strong><br>A / D &nbsp; Move<br>SPACE &nbsp; Flap<br>S &nbsp; Dash<br>E &nbsp; Pick / drop</p>
             <p><strong>BLACK</strong><br>LEFT / RIGHT &nbsp; Move<br>UP &nbsp; Flap<br>DOWN &nbsp; Dash<br>ENTER &nbsp; Pick / drop</p>
           </div>
-          <p class="note">Solo, local and online play support touch controls or a keyboard.<br>Online: random matches use the 5:00 clock; room creators choose the clock and start White. Either layout flies your own bird.<br>After a result: R keeps colors, X swaps. Scores follow players.<br>M toggles sound effects. Esc or Lobby leaves the game.</p>
+          <p class="note settings-note">
+            <span data-text="lobby:settings.devices"></span>
+            <span data-text="lobby:settings.online"></span>
+            <span class="keyboard-note" data-text="lobby:settings.layout"></span>
+            <span class="keyboard-note" data-text="lobby:settings.rematch"></span>
+            <span data-text="lobby:settings.score"></span>
+            <span class="keyboard-note" data-text="lobby:settings.shortcuts"></span>
+          </p>
         </div>
         <section id="progress-panel" class="progress-panel" aria-labelledby="progress-title">
           <h2 id="progress-title" data-text="progress:panel.title"></h2>

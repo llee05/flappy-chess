@@ -87,5 +87,68 @@ export async function checkStorage(browser) {
   await press('Escape', 'Escape', 27);
   await until(() => evaluate("!document.body?.dataset.game && document.getElementById('play')?.disabled === false"), 'returning to the lobby');
   await evaluate("localStorage.clear(); sessionStorage.clear()");
-  console.log('Storage checks passed: denied, missing, throwing and corrupted storage keep the lobby, matches and Flight School playable.');
+  await checkUnwritableNeighbors(page, browser.url);
+  await checkUpdatedNeighbor(page, browser.url);
+  console.log('Storage checks passed, including unreadable entries, refused writes and neighboring saves.');
+}
+
+/** Successful reads and removes with failed writes must never cost an existing record. */
+async function checkUnwritableNeighbors(page, url) {
+  const { send, evaluate, until, press } = page;
+  const best = BEST('WEIGHT', 'BLACK');
+  const future = '{"schema":2,"medals":{"DASH.BLACK":"GOLD"},"extra":[7]}';
+  await evaluate(`localStorage.setItem(${JSON.stringify(best)}, '9000');
+    localStorage.setItem('flappy-chess-progress', ${JSON.stringify(future)})`);
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };"
+  });
+  try {
+    await send('Page.navigate', { url });
+    await until(() => evaluate("document.getElementById('play')?.disabled === false"), 'opening the quota-limited lobby');
+    assert.equal(await evaluate("document.querySelector('#progress-medals-body [data-drill=WEIGHT] [data-side=BLACK]').dataset.medal"), 'SILVER');
+    await evaluate("document.getElementById('play').click()");
+    await until(() => evaluate("!!document.querySelector('#history-summary')?.dataset.fen"), 'starting with read-only saves');
+    const sound = await evaluate("document.body.dataset.sound");
+    await press('KeyM', 'm', 77);
+    await until(() => evaluate(`document.body.dataset.sound !== '${sound}'`), 'changing sound while writes fail');
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(best)})`), '9000', 'A failed flush preserves the neighboring best');
+    assert.equal(await evaluate("localStorage.getItem('flappy-chess-progress')"), future);
+  } finally {
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+}
+
+/** Another tab may improve a best while this game still holds its earlier preference snapshot. */
+async function checkUpdatedNeighbor(page, url) {
+  const { send, evaluate, until, press } = page;
+  const best = BEST('WEIGHT', 'BLACK');
+  const unreadable = BEST('DASH', 'WHITE');
+  await send('Page.navigate', { url });
+  await until(() => evaluate("document.getElementById('play')?.disabled === false"), 'opening a writable lobby');
+  await evaluate(`localStorage.setItem(${JSON.stringify(unreadable)}, '760')`);
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `const originalGet = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === ${JSON.stringify(unreadable)}) throw new DOMException('Unreadable record', 'SecurityError');
+        return originalGet.call(this, key);
+      };`
+  });
+  try {
+    await send('Page.navigate', { url });
+    await until(() => evaluate("document.getElementById('play')?.disabled === false"), 'opening with a single unreadable record');
+    await evaluate("document.getElementById('play').click()");
+    await until(() => evaluate("!!document.querySelector('#history-summary')?.dataset.fen"), 'opening the preference snapshot');
+    await evaluate(`localStorage.setItem(${JSON.stringify(best)}, '8000')`);
+    const sound = await evaluate("document.body.dataset.sound");
+    await press('KeyM', 'm', 77);
+    await until(() => evaluate(`document.body.dataset.sound !== '${sound}'`), 'saving beside another tab’s record');
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(best)})`), '8000');
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(PREF + 'soundb')})`),
+      sound === 'on' ? 'false' : 'true', 'The changed preference was also persisted');
+  } finally {
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+  await send('Page.navigate', { url });
+  await until(() => evaluate("document.getElementById('play')?.disabled === false"), 'restoring access');
+  assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(unreadable)})`), '760');
 }
